@@ -1,29 +1,54 @@
 import { useState } from 'react'
 import Header from './components/Header.jsx'
-import Footer from './components/Footer.jsx'
-import Home from './screens/Home.jsx'
-import Timer from './screens/Timer.jsx'
+import Focus from './screens/Focus.jsx'
 import Notes from './screens/Notes.jsx'
 import Breathe from './screens/Breathe.jsx'
+import { useFocusSession } from './hooks/useFocusSession.js'
+import lake from './assets/clarity-lake.jpg'
 
-// App is the "boss" component. It remembers which screen is showing
-// and swaps screens when a nav button is clicked.
+// App is the "boss" component. It remembers which screen is showing and
+// owns the state that must survive switching screens: the focus session
+// and the notes. A screen is removed from the page when you leave it, so
+// any state kept inside a screen would be lost.
 export default function App() {
-  // screen can be 'home', 'timer', 'notes' or 'breathe'
-  const [screen, setScreen] = useState('home')
+  // screen can be 'focus', 'notes' or 'breathe'
+  const [screen, setScreen] = useState('focus')
+
+  const session = useFocusSession()
+
+  // Notes live here so a quick thought saved during a focus block and the
+  // Notes screen share one list. Kept in memory only for now: they are lost
+  // on refresh until they are saved to Supabase.
+  const [notes, setNotes] = useState([])
+
+  function addNote(text) {
+    const note = { id: crypto.randomUUID(), text: text.trim(), createdAt: Date.now() }
+    setNotes((current) => [note, ...current])
+  }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="relative isolate flex min-h-svh flex-col overflow-x-clip bg-canvas font-sans text-ink">
+      {/* Decorative lake: full width at the bottom, behind everything,
+          ignored by screen readers, the mouse and the Tab key. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[max(62.5vw,28rem)] select-none"
+      >
+        <img src={lake} alt="" className="h-full w-full object-cover object-bottom" />
+      </div>
+
       <Header screen={screen} onNavigate={setScreen} />
 
-      <main className="flex-1 w-full max-w-3xl mx-auto p-4 md:p-8">
-        {screen === 'home' && <Home onNavigate={setScreen} />}
-        {screen === 'timer' && <Timer />}
-        {screen === 'notes' && <Notes />}
+      {/* The bottom padding keeps the controls in the clear sky above the
+          lake. The page grows (and scrolls) on short screens instead of
+          covering the scenery or shrinking the controls. */}
+      <main className="w-full flex-1 px-5 pt-[clamp(1.5rem,7svh,4.5rem)] pb-40 md:pb-[26vw] xl:pb-[16vw]">
+        {screen === 'focus' && (
+          <Focus session={session} onSaveNote={addNote} onNavigate={setScreen} />
+        )}
+        {screen === 'notes' && <Notes notes={notes} onSaveNote={addNote} />}
         {screen === 'breathe' && <Breathe />}
       </main>
-
-      <Footer />
     </div>
   )
 }

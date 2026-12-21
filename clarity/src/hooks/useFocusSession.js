@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { useFocusTimer } from './useFocusTimer.js'
+
+export const DURATIONS = [15, 25, 45, 60] // minutes offered on the start screen
+const BREAK_MINUTES = 5
+const MINUTE = 60 * 1000
+
+// One study session from start to finish: the task, the chosen length, the
+// timer, and which step the student is on. App calls this hook, so the
+// session survives switching to Notes or Breathe and back.
+//
+// phase is what the student last chose:
+//   'setup' -> choosing a task and length
+//   'focus' -> a focus block was started
+//   'ended' -> the student pressed End before the time was up
+//   'break' -> a short break was started
+// We don't store "the block finished": the timer already knows that, so we
+// read it from the timer instead of keeping two copies that could disagree.
+export function useFocusSession() {
+  const timer = useFocusTimer(25 * MINUTE)
+  const [phase, setPhase] = useState('setup')
+  const [task, setTask] = useState('')
+  const [minutes, setMinutes] = useState(25)
+  const [endedEarlyMs, setEndedEarlyMs] = useState(0)
+  const [thoughts, setThoughts] = useState(0) // quick notes saved during this block
+
+  const completed = phase === 'focus' && timer.isFinished
+  const breakOver = phase === 'break' && timer.isFinished
+
+  // Which screen to show now.
+  let view = phase
+  if (completed || phase === 'ended') view = 'complete'
+  if (breakOver) view = 'setup'
+
+  function startFocus() {
+    timer.begin(minutes * MINUTE)
+    setThoughts(0)
+    setPhase('focus')
+  }
+
+  function endFocus() {
+    setEndedEarlyMs(timer.durationMs - timer.msLeft)
+    timer.reset()
+    setPhase('ended')
+  }
+
+  function startBreak() {
+    timer.begin(BREAK_MINUTES * MINUTE)
+    setPhase('break')
+  }
+
+  // Back to the start screen, keeping the task for the next block.
+  function skipBreak() {
+    timer.reset(minutes * MINUTE)
+    setPhase('setup')
+  }
+
+  // Back to the start screen with a clean slate.
+  function finishForToday() {
+    timer.reset(minutes * MINUTE)
+    setTask('')
+    setPhase('setup')
+  }
+
+  return {
+    view,
+    task,
+    setTask,
+    minutes,
+    setMinutes,
+    timer,
+    breakOver,
+    completed,
+    // How long the student actually focused in the block that just ended.
+    focusedMs: completed ? timer.durationMs : endedEarlyMs,
+    breakMinutes: BREAK_MINUTES,
+    thoughts,
+    countThought: () => setThoughts((n) => n + 1),
+    startFocus,
+    endFocus,
+    startBreak,
+    skipBreak,
+    finishForToday,
+  }
+}

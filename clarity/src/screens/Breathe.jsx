@@ -1,13 +1,12 @@
 // Breathing exercise (Feature 3). Empty on purpose for now.
 //
-// Later plan (Dec 16–17): a circle that grows on "breathe in" and shrinks
-// on "breathe out", with patterns like box breathing (4-4-4-4).
+// Later plan: a circle that grows on "breathe in" and shrinks on
+// "breathe out", with patterns like box breathing (4-4-4-4).
 export default function Breathe() {
   return (
-    <section className="bg-white rounded-2xl shadow p-6 text-center">
-      <p className="text-5xl mb-3">🌬️</p>
-      <h2 className="text-2xl font-bold text-stone-800">Breathe</h2>
-      <p className="text-stone-600 mt-2">Coming soon!</p>
+    <section className="mx-auto flex w-full max-w-190 flex-col items-center gap-4 text-center">
+      <h1 className="font-serif text-[clamp(2.25rem,5vw,4rem)] leading-[1.05] tracking-tight text-ink">Breathe</h1>
+      <p className="text-xl text-ink/85">Guided breathing is coming soon.</p>
     </section>
   )
 }

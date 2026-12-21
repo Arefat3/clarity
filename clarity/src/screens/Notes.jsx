@@ -1,45 +1,62 @@
 import { useState } from 'react'
 
-// Notes / journal (Feature 2).
-//
-// WHAT WORKS NOW: you can type in the box and the app remembers the text
-// (that's a "controlled input": value + onChange).
-//
-// TODO (Partner B, Sunday):
-//   1. Make "Save note" add the text to the `notes` list and clear the box
-//      (hint: setNotes([...notes, newNote]))
-//   2. Show the notes under the box with notes.map(...)
-//   3. Bonus: save to localStorage so notes survive a page refresh
-//      (localStorage.setItem('notes', JSON.stringify(notes)))
-export default function Notes() {
-  const [text, setText] = useState('')
-  const [notes, setNotes] = useState([])
+// Notes (Feature 2). The list lives in App, so thoughts saved from the Focus
+// screen show up here too. App passes:
+//   notes      -> the saved notes, newest first
+//   onSaveNote -> a function that adds one note
+// Notes are kept in memory for now: a refresh clears them until they are
+// saved to Supabase.
 
-  function saveNote() {
-    // TODO: add `text` to notes here
-    console.log('Saving:', text)
+function formatWhen(timestamp) {
+  return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
+export default function Notes({ notes, onSaveNote }) {
+  const [text, setText] = useState('')
+
+  function saveNote(event) {
+    event.preventDefault()
+    if (!text.trim()) return
+    onSaveNote(text)
+    setText('')
   }
 
   return (
-    <section className="bg-white rounded-2xl shadow p-6 flex flex-col gap-4">
-      <h2 className="text-2xl font-bold text-stone-800">📝 Notes</h2>
+    <section className="mx-auto flex w-full max-w-190 flex-col gap-6">
+      <h1 className="font-serif text-[clamp(2.25rem,5vw,4rem)] leading-[1.05] tracking-tight text-ink">Notes</h1>
 
-      <textarea
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        placeholder="What's on your mind? Write it down so it stops taking up space in your head."
-        rows={4}
-        className="w-full rounded-xl border-2 border-stone-200 p-3 focus:border-emerald-600 focus:outline-none"
-      />
+      <form onSubmit={saveNote} className="flex flex-col gap-3">
+        <label htmlFor="note" className="text-lg text-ink/85">
+          Write it down so it stops taking up space in your head.
+        </label>
+        <textarea
+          id="note"
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={4}
+          className="w-full rounded-xl border border-ink/70 bg-canvas/70 p-4 text-lg text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
+        />
+        <button
+          type="submit"
+          disabled={!text.trim()}
+          className="min-h-12 self-start rounded-full bg-pine px-7 text-lg font-semibold text-canvas transition-colors hover:bg-pine-dark disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
+        >
+          Save note
+        </button>
+      </form>
 
-      <button
-        onClick={saveNote}
-        className="self-start bg-emerald-700 text-white font-bold px-5 py-2 rounded-xl transition hover:bg-emerald-800"
-      >
-        Save note
-      </button>
-
-      <p className="text-stone-500">You have {notes.length} saved notes.</p>
+      {notes.length === 0 ? (
+        <p className="text-ink/70">No notes yet.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-ink/15 border-y border-ink/15">
+          {notes.map((note) => (
+            <li key={note.id} className="flex gap-4 py-4">
+              <span className="w-14 shrink-0 pt-0.5 text-sm text-ink/60 tabular-nums">{formatWhen(note.createdAt)}</span>
+              <p className="text-lg break-words whitespace-pre-wrap text-ink">{note.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

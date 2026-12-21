@@ -1,32 +1,66 @@
 // The top bar. It gets two props from App:
-//   screen     -> which screen is showing now (so we can highlight that button)
+//   screen     -> which screen is showing now (so we can mark that link)
 //   onNavigate -> a function we call to change the screen
+// Only screens that work are listed. Add Progress, settings and an account
+// menu here once they exist.
 const links = [
-  { id: 'home', label: 'Home' },
-  { id: 'timer', label: '⏱️ Focus' },
-  { id: 'notes', label: '📝 Notes' },
-  { id: 'breathe', label: '🌬️ Breathe' },
+  { id: 'focus', label: 'Focus' },
+  { id: 'notes', label: 'Notes' },
+  { id: 'breathe', label: 'Breathe' },
 ]
+
+// The Clarity mark: an open circle with a dot.
+function Mark() {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden="true" className="h-8 w-8 shrink-0">
+      <path
+        d="M24.5 9.5A11 11 0 1 0 24.5 22.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      <circle cx="25" cy="16" r="2.8" fill="currentColor" />
+    </svg>
+  )
+}
 
 export default function Header({ screen, onNavigate }) {
   return (
-    <header className="bg-emerald-700 text-white shadow">
-      <div className="max-w-3xl mx-auto p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <h1 className="text-2xl font-bold">🌿 Clarity</h1>
+    <header className="relative w-full">
+      <div className="flex min-h-18 flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3 md:min-h-20 md:px-12">
+        <button
+          onClick={() => onNavigate('focus')}
+          aria-label="Clarity, go to Focus"
+          className="flex min-h-11 items-center gap-2 rounded-md text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine"
+        >
+          <Mark />
+          <span className="font-serif text-3xl leading-none md:text-4xl">Clarity</span>
+        </button>
 
-        <nav className="flex flex-col md:flex-row gap-2">
-          {links.map((link) => (
-            <button
-              key={link.id}
-              onClick={() => onNavigate(link.id)}
-              className={
-                'px-3 py-2 rounded-lg font-semibold transition hover:bg-emerald-600 ' +
-                (screen === link.id ? 'bg-white text-emerald-800 hover:bg-white' : '')
-              }
-            >
-              {link.label}
-            </button>
-          ))}
+        <nav aria-label="Main">
+          <ul className="flex items-center gap-1 sm:gap-6">
+            {links.map((link) => {
+              const active = screen === link.id
+              return (
+                <li key={link.id}>
+                  <button
+                    onClick={() => onNavigate(link.id)}
+                    aria-current={active ? 'page' : undefined}
+                    className={
+                      'relative flex min-h-11 items-center rounded-md px-3 text-lg transition-colors ' +
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine ' +
+                      (active
+                        ? 'font-semibold text-ink after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-ink'
+                        : 'text-ink/80 hover:text-ink')
+                    }
+                  >
+                    {link.label}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
         </nav>
       </div>
     </header>

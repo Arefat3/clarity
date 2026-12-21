@@ -1,4 +1,14 @@
 @import "tailwindcss";
 
-/* One line is all Tailwind v4 needs. Add your own CSS below only if a
-   Tailwind class can't do the job. */
+/* Clarity's colours and fonts. Tailwind turns each one into classes,
+   e.g. --color-pine gives bg-pine, text-pine, border-pine. */
+@theme {
+  --color-canvas: #fcf1e0; /* warm ivory, matched to the lake artwork's sky */
+  --color-ink: #0d3020; /* pine ink: headings and text */
+  --color-pine: #12452b; /* primary button */
+  --color-pine-dark: #0b311e; /* primary button hover */
+  --color-sage: #d7ddb9; /* selected pill */
+
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
