@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react'
+import { cloud, partialConfig } from './storage'
+
+// Shows the sign-in form, or the app once we know who the user is.
+// Demo mode skips signing in and uses one local user called 'demo'.
+// user: undefined = still checking, null = signed out, object = signed in
+export default function Auth({ children }) {
+  const [user, setUser] = useState(cloud ? undefined : { id: 'demo' })
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [join, setJoin] = useState(false)
+  // Supabase calls this function at the start and on every sign-in or sign-out.
+  useEffect(() => {
+    if (!cloud) return
+    const { data } = cloud.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user ?? null)
+      if (event === 'SIGNED_OUT') setMessage('')
+    })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  async function submit(event) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const credentials = { email: fields.get('email').trim(), password: fields.get('password') }
+    setBusy(true)
+    setMessage('')
+    try {
+      const { data, error } = join ? await cloud.auth.signUp(credentials)
+        : await cloud.auth.signInWithPassword(credentials)
+      if (error) throw error
+      if (!data.session) setMessage('Check your inbox for a confirmation link, then sign in.')
+    } catch (error) {
+      setMessage(error.message || 'Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (partialConfig) return <p>Configure both Supabase variables or remove both for the local demo.</p>
+  if (user === undefined) return <p className="p-10">Opening Clarity…</p>
+  if (user) return children(user)
+  return <main className="mx-auto max-w-md px-6 pt-[15svh]">
+    <h1 className="font-serif text-5xl font-semibold">Clarity</h1>
+    <form onSubmit={submit} className="my-8 grid gap-4">
+      <h2 className="text-xl">{join ? 'Create your study space' : 'Sign in to your study space'}</h2>
+      <label>Email<input name="email" className="field" autoComplete="email" type="email" required /></label>
+      <label>Password<input name="password" className="field" type="password" autoComplete={join?'new-password':'current-password'} minLength={6} required /></label>
+      <button className="solid" disabled={busy}>{busy ? 'Please wait…' : join ? 'Create account' : 'Sign in'}</button>
+      <button type="button" className="link" disabled={busy} onClick={()=>{setJoin(!join);setMessage('')}}>{join ? 'Back to sign in' : 'Create an account'}</button>
+      <p role="status">{message}</p>
+    </form>
+  </main>
+}

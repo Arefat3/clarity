@@ -6,20 +6,24 @@ const BREAK_MINUTES = 5
 const MINUTE = 60 * 1000
 
 // One study session from start to finish: the task, the chosen length, the
-// timer, and which step the student is on. App calls this hook, so the
+// timer, and which step the student is on. Workspace calls this hook, so the
 // session survives switching to Notes or Breathe and back.
 //
 // phase is what the student last chose:
 //   'setup' -> choosing a task and length
 //   'focus' -> a focus block was started
 //   'ended' -> the student pressed End before the time was up
-//   'break' -> a short break was started
+//   'break' -> a break was started
 // We don't store "the block finished": the timer already knows that, so we
 // read it from the timer instead of keeping two copies that could disagree.
 export function useFocusSession() {
   const timer = useFocusTimer(25 * MINUTE)
   const [phase, setPhase] = useState('setup')
   const [task, setTask] = useState('')
+  const [blockId, setBlockId] = useState(null)
+  const [cycles, setCycles] = useState(false)
+  const [round, setRound] = useState(1)
+  const [longBreak, setLongBreak] = useState(false)
   const [minutes, setMinutes] = useState(25)
   // Keep the unsent thought when Running unmounts (navigation or expiry).
   const [thoughtDraft, setThoughtDraft] = useState('')
@@ -35,6 +39,7 @@ export function useFocusSession() {
   if (breakOver) view = 'setup'
 
   function startFocus() {
+    setBlockId(crypto.randomUUID())
     timer.begin(minutes * MINUTE)
     setThoughts(0)
     setPhase('focus')
@@ -47,13 +52,17 @@ export function useFocusSession() {
       timer.pause() // settle a just-expired countdown as a normal completion
       return
     }
-    setEndedEarlyMs(timer.durationMs - remaining)
+    // Never below 0, even if the computer's clock was moved back meanwhile.
+    setEndedEarlyMs(Math.max(0, timer.durationMs - remaining))
     timer.reset()
     setPhase('ended')
   }
 
+  const earnsLongBreak = cycles && completed && round === 4
   function startBreak() {
-    timer.begin(BREAK_MINUTES * MINUTE)
+    setLongBreak(earnsLongBreak)
+    if (cycles && completed) setRound(round === 4 ? 1 : round + 1)
+    timer.begin((earnsLongBreak ? 20 : BREAK_MINUTES) * MINUTE)
     setPhase('break')
   }
 
@@ -67,6 +76,7 @@ export function useFocusSession() {
   function finishForToday() {
     timer.reset(minutes * MINUTE)
     setTask('')
+    setRound(1)
     setPhase('setup')
   }
 
@@ -81,7 +91,14 @@ export function useFocusSession() {
     completed,
     // How long the student actually focused in the block that just ended.
     focusedMs: completed ? timer.durationMs : endedEarlyMs,
-    breakMinutes: BREAK_MINUTES,
+    blockId, cycles, round, longBreak,
+    chooseMode(next) {
+      if (next === cycles) return
+      setCycles(next)
+      setRound(1)
+      setMinutes(25)
+    },
+    breakMinutes: earnsLongBreak ? 20 : BREAK_MINUTES,
     thoughtDraft,
     setThoughtDraft,
     thoughts,

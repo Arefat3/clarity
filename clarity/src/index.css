@@ -12,3 +12,14 @@
   --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
+
+@layer components {
+  .page { @apply mx-auto grid w-full max-w-190 min-w-0 grid-cols-1 gap-5; }
+  .page h1 { @apply text-center font-serif text-5xl font-semibold tracking-tight; }
+  .field { @apply mt-1 block w-full rounded-xl border border-ink/60 bg-canvas/75 p-3; }
+  .solid { @apply min-h-11 rounded-full bg-pine px-5 py-2 font-semibold text-canvas hover:bg-pine-dark; }
+  .link { @apply min-h-11 underline underline-offset-4 text-pine; }
+  button:disabled { @apply opacity-60; }
+  button:enabled { cursor:pointer; }
+  :focus-visible { outline:2px solid var(--color-pine); outline-offset:3px; }
+}

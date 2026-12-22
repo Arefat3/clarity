@@ -1,3 +1,4 @@
+import Sound from '../components/Sound.jsx'
 import { useState } from 'react'
 import { DURATIONS } from '../hooks/useFocusSession.js'
 
@@ -112,6 +113,14 @@ function Setup({ session, onNavigate }) {
         />
       </div>
 
+      <div className="flex rounded-full border border-ink/50 p-1" role="group" aria-label="Study mode">
+        {[false, true].map(cycle => <button key={String(cycle)} type="button"
+          aria-pressed={session.cycles === cycle} onClick={() => session.chooseMode(cycle)}
+          className={'min-h-11 rounded-full px-4 ' + (session.cycles === cycle ? 'bg-sage font-semibold' : '')}>
+          {cycle ? 'Focus cycles' : 'Timer'}
+        </button>)}
+      </div>
+      {session.cycles ? <p className="text-center">25 min focus · 5 min break<br/>20 min break after round 4</p> :
       <fieldset className="grid w-full max-w-xl grid-cols-2 gap-1.5 min-[386px]:grid-cols-4 sm:gap-5">
         <legend className="sr-only">Session length</legend>
         {DURATIONS.map((m) => (
@@ -129,11 +138,11 @@ function Setup({ session, onNavigate }) {
             </span>
           </label>
         ))}
-      </fieldset>
+      </fieldset>}
 
       <button type="submit" className={primaryButton + ' min-h-16 w-full text-2xl'}>
         <PlayIcon />
-        Start focus
+        {session.cycles ? 'Start round ' + session.round : 'Start focus'}
       </button>
 
       {session.thoughtDraft.trim() && (
@@ -152,25 +161,23 @@ function Setup({ session, onNavigate }) {
 
 // 2. The block is running: task, clock, progress, controls, quick capture.
 function Running({ session, onSaveNote }) {
-  const { task, timer, endFocus, countThought } = session
+  const { task, timer, endFocus } = session
   const { thoughtDraft: thought, setThoughtDraft: setThought } = session
   const [saved, setSaved] = useState(false)
 
   const progress = 1 - timer.msLeft / timer.durationMs
 
-  function saveThought(event) {
+  async function saveThought(event) {
     event.preventDefault()
     if (!thought.trim()) return
-    onSaveNote(thought)
-    countThought()
-    setThought('')
-    setSaved(true)
+    setSaved(await onSaveNote())
   }
 
   return (
     <div className="mx-auto flex w-full max-w-190 flex-col items-center gap-6 text-center">
       <h1 className="max-w-full font-serif font-semibold text-[clamp(2rem,4.5vw,4rem)] leading-[1.05] tracking-tight [overflow-wrap:anywhere] text-ink">{task.trim() || 'Focus time'}</h1>
 
+      {session.cycles && <p>Round {session.round} of 4</p>}
       <Countdown msLeft={timer.msLeft} />
 
       <div
@@ -193,13 +200,14 @@ function Running({ session, onSaveNote }) {
         </button>
       </div>
 
+      <Sound />
       <form onSubmit={saveThought} className="mt-2 flex w-full min-w-0 flex-col gap-2 text-left">
         <label htmlFor="thought" className="font-semibold text-ink">
           Save a thought for later
         </label>
         <div className="flex flex-col gap-2 rounded-xl border border-ink/70 bg-canvas/70 p-1.5 min-[440px]:flex-row min-[440px]:items-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-pine">
           <input
-            id="thought"
+            id="thought" disabled={session.saving} maxLength={5000}
             value={thought}
             onChange={(event) => {
               setThought(event.target.value)
@@ -211,14 +219,14 @@ function Running({ session, onSaveNote }) {
           />
           <button
             type="submit"
-            disabled={!thought.trim()}
+            disabled={session.saving || !thought.trim()}
             className="min-h-11 shrink-0 rounded-lg bg-pine px-4 font-semibold text-canvas transition-colors hover:bg-pine-dark disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine"
           >
             Save to Notes
           </button>
         </div>
         <p role="status" className="min-h-6 text-ink/75">
-          {saved ? 'Saved in this tab until refresh or close.' : ''}
+          {saved ? 'Saved to Notes.' : ''}
         </p>
       </form>
     </div>
@@ -250,15 +258,11 @@ function Complete({ session, onNavigate, onSaveNote }) {
           <div className="flex flex-wrap justify-center gap-2">
             <button
               className={outlineButton + ' min-h-11'}
-              onClick={() => {
-                onSaveNote(session.thoughtDraft)
-                session.setThoughtDraft('')
-                session.countThought()
-              }}
+              onClick={onSaveNote} disabled={session.saving}
             >
               Save to Notes
             </button>
-            <button className={quietButton} onClick={() => session.setThoughtDraft('')}>Discard draft</button>
+            <button disabled={session.saving} className={quietButton} onClick={() => session.setThoughtDraft('')}>Discard draft</button>
           </div>
         </section>
       )}
@@ -270,14 +274,16 @@ function Complete({ session, onNavigate, onSaveNote }) {
         </button>
       )}
 
-      <div className="mt-2 grid w-full gap-4 sm:grid-cols-[1.4fr_1fr]">
+      <p role="status">{session.blockState === 'saved' ? 'Recorded in Progress' :
+        session.blockState === 'failed' ? 'Save failed' : 'Saving…'}</p>
+      <fieldset disabled={session.saving || session.blockState !== 'saved'} className="mt-2 grid w-full gap-4 sm:grid-cols-[1.4fr_1fr]">
         <button onClick={startBreak} className={primaryButton + ' min-h-14 text-xl'}>
           Take a {breakMinutes} min break
         </button>
         <button onClick={finishForToday} className={outlineButton + ' min-h-14 text-xl'}>
           Finish for today
         </button>
-      </div>
+      </fieldset>
     </div>
   )
 }
@@ -288,7 +294,7 @@ function Break({ session, onNavigate }) {
 
   return (
     <div className="mx-auto flex w-full max-w-190 flex-col items-center gap-6 text-center">
-      <h1 className={headingClass}>Short break</h1>
+      <h1 className={headingClass}>{session.longBreak ? 'Long break' : 'Short break'}</h1>
       <Countdown msLeft={timer.msLeft} />
       <p className="text-xl text-ink/90">Stand up, stretch, or look outside.</p>
 
