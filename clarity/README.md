@@ -1,39 +1,36 @@
-# 🌿 Clarity
+# Clarity
 
-A calm web app that helps students focus: a focus timer, quick notes, breathing
-exercises and (later) ambient sounds.
+A study timer, quick notes and a breathing screen for the CS412 project.
 
-## Run it on your computer
+## Run locally
 
-You need [Node.js](https://nodejs.org) (the LTS version) installed once.
+Use a Node.js version supported by the locked Vite packages and npm. Run these commands from the repository root.
 
-```bash
-npm install     # first time only: downloads React, Vite and Tailwind
-npm run dev     # starts the app, then open the link it prints (http://localhost:5173)
+```sh
+cd clarity
+npm ci
+npm run dev
 ```
 
-Save any file and the browser updates by itself. Stop the app with `Ctrl + C`.
+Open the local URL that Vite prints. Run `npm run build` to produce the production bundle and `npm run preview` to inspect it. This snapshot has no lint or test script.
 
-## Where things live
+## Where the behavior lives
 
-```
-clarity/
-├── index.html            the one HTML page (React fills it in)
-├── package.json          project name + the list of tools it uses
-├── vite.config.js        settings for Vite (React + Tailwind plugins)
-└── src/
-    ├── main.jsx          starts React (rarely touched)
-    ├── index.css         turns on Tailwind
-    ├── App.jsx           remembers which screen is showing
-    ├── components/       pieces used on every screen
-    │   ├── Header.jsx    app name + navigation buttons
-    │   └── Footer.jsx
-    └── screens/          one file per screen
-        ├── Home.jsx      welcome screen          (Partner B)
-        ├── Timer.jsx     focus timer, Feature 1  (Partner A)
-        ├── Notes.jsx     notes, Feature 2        (Partner B)
-        └── Breathe.jsx   Feature 3, coming soon
-```
+- `src/App.jsx` selects Focus, Notes or Breathe and keeps the session and notes mounted across screen switches.
+- `src/hooks/useFocusTimer.js` derives time left from a deadline and the current clock. Pausing stores the remaining duration.
+- `src/hooks/useFocusSession.js` manages the task, duration, quick draft, completion and five-minute break.
+- `src/screens/Focus.jsx` displays setup, running, completion and break views.
+- `src/screens/Notes.jsx` uses the note list and draft from App.
+- `src/screens/Breathe.jsx` uses its own one-minute clock. You can stop it or return to Focus at any time.
+- `src/components/Header.jsx`, `src/index.css` and `src/assets/clarity-lake.jpg` provide navigation, styling and artwork.
 
-Search the code for `TODO` to find the next jobs. Each partner mostly works in
-their own files, so you won't trip over each other in Git.
+## What is saved
+
+The current build keeps notes, drafts and the running timer in memory. Refreshing or closing the page clears them. There are no accounts, database writes, cloud sync or ambient audio in this build.
+
+## Quick checks
+
+1. Start a 25-minute block, type a quick thought and open Notes. Type an independent note draft. Return to Focus and check the timer and original thought.
+2. Save the thought, go back to Notes and confirm one entry and the separate draft. End the block early. The summary should distinguish this from natural completion.
+3. Start a break. Switch screens and come back. Skipping the break should restore the current task.
+4. At a narrow phone width, check the four minute choices and paste a long URL in Notes. Text should wrap without clipping.

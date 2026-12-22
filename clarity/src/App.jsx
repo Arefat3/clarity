@@ -20,6 +20,8 @@ export default function App() {
   // Notes screen share one list. Kept in memory only for now: they are lost
   // on refresh until they are saved to Supabase.
   const [notes, setNotes] = useState([])
+  // The unsaved text in the Notes box, so leaving that screen doesn't lose it.
+  const [noteDraft, setNoteDraft] = useState('')
 
   function addNote(text) {
     const note = { id: crypto.randomUUID(), text: text.trim(), createdAt: Date.now() }
@@ -46,8 +48,10 @@ export default function App() {
         {screen === 'focus' && (
           <Focus session={session} onSaveNote={addNote} onNavigate={setScreen} />
         )}
-        {screen === 'notes' && <Notes notes={notes} onSaveNote={addNote} />}
-        {screen === 'breathe' && <Breathe />}
+        {screen === 'notes' && (
+          <Notes notes={notes} onSaveNote={addNote} text={noteDraft} setText={setNoteDraft} />
+        )}
+        {screen === 'breathe' && <Breathe onBack={() => setScreen('focus')} />}
       </main>
     </div>
   )

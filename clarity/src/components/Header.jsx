@@ -28,14 +28,14 @@ function Mark() {
 export default function Header({ screen, onNavigate }) {
   return (
     <header className="relative w-full">
-      <div className="flex min-h-18 flex-wrap items-center justify-between gap-x-6 gap-y-1 px-5 py-3 md:min-h-20 md:px-12">
+      <div className="flex min-h-18 flex-wrap items-center justify-between max-[465px]:justify-center gap-x-6 gap-y-1 px-5 py-3 md:min-h-20 md:px-12">
         <button
           onClick={() => onNavigate('focus')}
           aria-label="Clarity, go to Focus"
           className="flex min-h-11 items-center gap-2 rounded-md text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-pine"
         >
           <Mark />
-          <span className="font-serif text-3xl leading-none md:text-4xl">Clarity</span>
+          <span className="font-serif font-semibold text-3xl leading-none md:text-4xl">Clarity</span>
         </button>
 
         <nav aria-label="Main">

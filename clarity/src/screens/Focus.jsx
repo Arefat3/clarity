@@ -33,7 +33,7 @@ const outlineButton =
   focusRing
 const quietButton =
   'flex min-h-11 items-center gap-2 rounded-md px-3 text-lg text-ink/85 transition-colors hover:text-ink ' + focusRing
-const headingClass = 'font-serif text-[clamp(2.25rem,5vw,5rem)] leading-[1.05] tracking-tight text-balance text-ink'
+const headingClass = 'font-serif font-semibold text-[clamp(2.25rem,5vw,5rem)] leading-[1.05] tracking-tight text-balance text-ink'
 
 // Countdown in big tabular numbers, so the digits don't jump as they change.
 function Countdown({ msLeft }) {
@@ -108,11 +108,11 @@ function Setup({ session, onNavigate }) {
           placeholder="Name your task (optional)"
           maxLength={120}
           autoComplete="off"
-          className="min-h-16 w-full bg-transparent text-xl text-ink placeholder:text-ink/45 focus:outline-none"
+          className="min-h-16 w-full bg-transparent text-xl text-ink placeholder:text-ink/70 focus:outline-none"
         />
       </div>
 
-      <fieldset className="flex flex-wrap justify-center gap-0.5 sm:gap-6">
+      <fieldset className="grid w-full max-w-xl grid-cols-2 gap-1.5 min-[386px]:grid-cols-4 sm:gap-5">
         <legend className="sr-only">Session length</legend>
         {DURATIONS.map((m) => (
           <label key={m} className="cursor-pointer">
@@ -124,7 +124,7 @@ function Setup({ session, onNavigate }) {
               onChange={() => setMinutes(m)}
               className="peer sr-only"
             />
-            <span className="flex min-h-12 items-center rounded-full border border-transparent px-3 text-lg text-ink/90 tabular-nums transition-colors peer-checked:border-ink peer-checked:bg-sage peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pine hover:bg-sage/50 sm:px-7 sm:text-xl">
+            <span className="flex min-h-12 items-center justify-center whitespace-nowrap rounded-full border border-transparent px-1 text-base text-ink/90 tabular-nums transition-colors peer-checked:border-ink peer-checked:bg-sage peer-checked:font-semibold peer-checked:text-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-pine hover:bg-sage/50 sm:px-3 sm:text-xl">
               {m} min
             </span>
           </label>
@@ -135,6 +135,12 @@ function Setup({ session, onNavigate }) {
         <PlayIcon />
         Start focus
       </button>
+
+      {session.thoughtDraft.trim() && (
+        <p role="status" className="text-center text-ink/80">
+          Your unsent thought is ready to edit in the next block.
+        </p>
+      )}
 
       <button type="button" onClick={() => onNavigate('breathe')} className={quietButton}>
         <BreatheIcon />
@@ -147,7 +153,7 @@ function Setup({ session, onNavigate }) {
 // 2. The block is running: task, clock, progress, controls, quick capture.
 function Running({ session, onSaveNote }) {
   const { task, timer, endFocus, countThought } = session
-  const [thought, setThought] = useState('')
+  const { thoughtDraft: thought, setThoughtDraft: setThought } = session
   const [saved, setSaved] = useState(false)
 
   const progress = 1 - timer.msLeft / timer.durationMs
@@ -163,7 +169,7 @@ function Running({ session, onSaveNote }) {
 
   return (
     <div className="mx-auto flex w-full max-w-190 flex-col items-center gap-6 text-center">
-      <h1 className="font-serif text-[clamp(2rem,4.5vw,4rem)] leading-[1.05] tracking-tight break-words text-ink">{task.trim() || 'Focus time'}</h1>
+      <h1 className="max-w-full font-serif font-semibold text-[clamp(2rem,4.5vw,4rem)] leading-[1.05] tracking-tight [overflow-wrap:anywhere] text-ink">{task.trim() || 'Focus time'}</h1>
 
       <Countdown msLeft={timer.msLeft} />
 
@@ -178,20 +184,20 @@ function Running({ session, onSaveNote }) {
         <div className="h-full rounded-full bg-pine motion-safe:transition-[width] motion-safe:duration-300" style={{ width: `${progress * 100}%` }} />
       </div>
 
-      <div className="flex flex-wrap justify-center gap-4">
-        <button onClick={timer.isRunning ? timer.pause : timer.resume} className={primaryButton + ' min-h-12 min-w-36 text-lg'}>
+      <div className="flex w-full max-w-xs justify-center gap-3">
+        <button onClick={timer.isRunning ? timer.pause : timer.resume} className={primaryButton + ' min-h-12 min-w-0 flex-1 text-lg'}>
           {timer.isRunning ? 'Pause' : 'Resume'}
         </button>
-        <button onClick={endFocus} className={outlineButton + ' min-h-12 min-w-32 text-lg'}>
+        <button onClick={endFocus} className={outlineButton + ' min-h-12 min-w-0 flex-1 text-lg'}>
           End
         </button>
       </div>
 
-      <form onSubmit={saveThought} className="mt-2 flex w-full flex-col gap-2 text-left">
+      <form onSubmit={saveThought} className="mt-2 flex w-full min-w-0 flex-col gap-2 text-left">
         <label htmlFor="thought" className="font-semibold text-ink">
           Save a thought for later
         </label>
-        <div className="flex items-center gap-2 rounded-xl border border-ink/70 bg-canvas/70 p-1.5 pl-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-pine">
+        <div className="flex flex-col gap-2 rounded-xl border border-ink/70 bg-canvas/70 p-1.5 min-[440px]:flex-row min-[440px]:items-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-pine">
           <input
             id="thought"
             value={thought}
@@ -201,7 +207,7 @@ function Running({ session, onSaveNote }) {
             }}
             placeholder="Something on your mind?"
             autoComplete="off"
-            className="min-h-11 w-full bg-transparent text-lg text-ink placeholder:text-ink/45 focus:outline-none"
+            className="min-h-11 w-full min-w-0 bg-transparent px-2 text-lg text-ink placeholder:text-ink/70 focus:outline-none"
           />
           <button
             type="submit"
@@ -212,7 +218,7 @@ function Running({ session, onSaveNote }) {
           </button>
         </div>
         <p role="status" className="min-h-6 text-ink/75">
-          {saved ? 'Saved to Notes. Back to your task.' : ''}
+          {saved ? 'Saved in this tab until refresh or close.' : ''}
         </p>
       </form>
     </div>
@@ -220,7 +226,7 @@ function Running({ session, onSaveNote }) {
 }
 
 // 3. The block is over (finished, or ended early with End).
-function Complete({ session, onNavigate }) {
+function Complete({ session, onNavigate, onSaveNote }) {
   const { task, completed, focusedMs, thoughts, breakMinutes, startBreak, finishForToday } = session
 
   return (
@@ -233,10 +239,29 @@ function Complete({ session, onNavigate }) {
         {completed ? 'Session complete' : 'Session ended'}
       </h1>
 
-      <p className="text-xl text-ink/90">
+      <p className="max-w-full text-xl [overflow-wrap:anywhere] text-ink/90">
         {task.trim() ? `${task.trim()} · ` : ''}
         {formatMinutes(focusedMs)}
       </p>
+
+      {session.thoughtDraft.trim() && (
+        <section aria-label="Unsent thought" className="flex w-full flex-col items-center gap-2">
+          <p className="max-w-full [overflow-wrap:anywhere]">Unsent thought: {session.thoughtDraft}</p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              className={outlineButton + ' min-h-11'}
+              onClick={() => {
+                onSaveNote(session.thoughtDraft)
+                session.setThoughtDraft('')
+                session.countThought()
+              }}
+            >
+              Save to Notes
+            </button>
+            <button className={quietButton} onClick={() => session.setThoughtDraft('')}>Discard draft</button>
+          </div>
+        </section>
+      )}
 
       {thoughts > 0 && (
         <button onClick={() => onNavigate('notes')} className={quietButton + ' underline underline-offset-4'}>
@@ -278,7 +303,7 @@ function Break({ session, onNavigate }) {
       </div>
 
       {task.trim() && (
-        <p className="text-lg text-ink/85">
+        <p className="max-w-full text-lg [overflow-wrap:anywhere] text-ink/85">
           Up next <span aria-hidden="true">·</span> {task.trim()}
         </p>
       )}
@@ -291,7 +316,7 @@ export default function Focus({ session, onSaveNote, onNavigate }) {
     case 'focus':
       return <Running session={session} onSaveNote={onSaveNote} />
     case 'complete':
-      return <Complete session={session} onNavigate={onNavigate} />
+      return <Complete session={session} onNavigate={onNavigate} onSaveNote={onSaveNote} />
     case 'break':
       return <Break session={session} onNavigate={onNavigate} />
     default:

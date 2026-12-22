@@ -21,6 +21,8 @@ export function useFocusSession() {
   const [phase, setPhase] = useState('setup')
   const [task, setTask] = useState('')
   const [minutes, setMinutes] = useState(25)
+  // Keep the unsent thought when Running unmounts (navigation or expiry).
+  const [thoughtDraft, setThoughtDraft] = useState('')
   const [endedEarlyMs, setEndedEarlyMs] = useState(0)
   const [thoughts, setThoughts] = useState(0) // quick notes saved during this block
 
@@ -39,7 +41,13 @@ export function useFocusSession() {
   }
 
   function endFocus() {
-    setEndedEarlyMs(timer.durationMs - timer.msLeft)
+    // A click can fall between the last display tick and the deadline.
+    const remaining = timer.readRemaining()
+    if (remaining === 0) {
+      timer.pause() // settle a just-expired countdown as a normal completion
+      return
+    }
+    setEndedEarlyMs(timer.durationMs - remaining)
     timer.reset()
     setPhase('ended')
   }
@@ -74,6 +82,8 @@ export function useFocusSession() {
     // How long the student actually focused in the block that just ended.
     focusedMs: completed ? timer.durationMs : endedEarlyMs,
     breakMinutes: BREAK_MINUTES,
+    thoughtDraft,
+    setThoughtDraft,
     thoughts,
     countThought: () => setThoughts((n) => n + 1),
     startFocus,

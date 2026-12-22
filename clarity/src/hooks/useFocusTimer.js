@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 
-// The focus timer's state and logic. App calls this hook (not Timer), so the
-// timer keeps running while another screen is showing.
+// A countdown clock. Every component that calls this hook gets its own clock:
+//   - App's session uses one for focus blocks and breaks. App never leaves the
+//     page, so that clock keeps running while another screen is showing.
+//   - Breathe uses a second one, which ends when you leave that screen.
 //
 // Time source: we store the moment the block ends (endAt) and compare it with
 // Date.now(). We never count ticks, because browsers slow intervals down in
@@ -55,9 +57,14 @@ export function useFocusTimer(initialMs) {
     setEndAt(t + pausedLeft)
   }
 
+  // Button handlers need the time at the click, not the previous display tick.
+  function readRemaining() {
+    return isRunning ? Math.max(0, endAt - Date.now()) : pausedLeft
+  }
+
   function pause() {
     if (!isRunning) return
-    setPausedLeft(Math.max(0, endAt - Date.now()))
+    setPausedLeft(readRemaining())
     setEndAt(null)
   }
 
@@ -68,5 +75,5 @@ export function useFocusTimer(initialMs) {
     setPausedLeft(ms)
   }
 
-  return { durationMs, msLeft, isRunning, isFinished, begin, resume, pause, reset }
+  return { durationMs, msLeft, isRunning, isFinished, readRemaining, begin, resume, pause, reset }
 }
