@@ -23,8 +23,8 @@ async function browserCheck(mock) {
     const server = await preview(config)
     try {
       // Keep the event loop free so Vite can serve browser requests.
-      if (mock) await import('./mock-cloud.mjs')
-      else await import('./check.mjs')
+      const tests = mock ? ['mock-cloud.mjs'] : ['check.mjs', 'analytics.mjs', 'pomodoro.mjs']
+      for (const test of tests) await import(`./${test}`)
     } finally {
       await server.close()
     }
@@ -34,5 +34,6 @@ async function browserCheck(mock) {
 }
 
 run('policies.mjs')
+run('upgrade.mjs')
 await browserCheck(true)
 await browserCheck(false)

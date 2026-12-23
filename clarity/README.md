@@ -68,9 +68,9 @@ If the Chromium download fails, use an installed Chrome instead. In PowerShell r
 
 The runner uses temporary builds. It overrides both Supabase settings for the test process, leaves .env.local and dist untouched, and stops each preview after the checks.
 
-- PGlite checks SQL constraints and account separation with simulated users.
+- PGlite checks SQL constraints, account separation with simulated users, and the upgrade from the original schema.
 - Playwright intercepts mock account requests and checks sign-in, retries, a lost response, a sustained failure, and sign-out.
-- A separate Playwright run checks the browser demo, notes, focus cycles, progress and breathing with a simulated clock.
+- A separate Playwright run checks the browser demo, notes, focus cycles, progress and breathing with a simulated clock. It also checks Analytics over 24 weeks of sample history and custom Pomodoro rounds with completed breaks.
 
 These tests work without a hosted project. Complete the two-account checks above with real test accounts before claiming live verification.
 
