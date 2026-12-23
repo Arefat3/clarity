@@ -124,7 +124,7 @@ function Setup({ openPlan, store, session, onNavigate }) {
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm">
           <span>Durations in minutes</span>
-          <button type="button" className="underline underline-offset-4"
+          <button type="button" className="link"
             onClick={() => session.setPomodoro({focus:'25', short:'5', long:'20'})}>Reset to 25 / 5 / 20</button>
         </div>
       </div> : <>

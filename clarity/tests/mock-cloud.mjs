@@ -10,6 +10,8 @@ try {
  const notes=[]
  const sessions=[]
  const tasks=[]
+ const entries=[]
+ const habits=[]
  let signups=0
  let rejectBlock=false
  let loseResponse=true
@@ -31,7 +33,32 @@ try {
       if(loseResponse){loseResponse=false;return route.abort()}
       return reply(row,201)
    }
-   if(url.includes('focus_sessions'))return reply(url.includes('&id=eq.')?sessions[0]:sessions)
+   if(url.includes('focus_sessions'))return reply(url.includes('&id=eq.')?sessions.find(row=>url.includes(row.id)):sessions)
+   if(url.includes('/journal_habits')){
+     if(method==='POST'){
+       const row=req.postDataJSON()
+       assert.equal(row.user_id,user.id)
+       habits.splice(0,1,row)
+       return reply(row,201)
+     }
+     return reply(habits)
+   }
+   if(url.includes('/journal_entries')){
+     if(method==='POST'){
+       const row=req.postDataJSON()
+       assert.equal(row.user_id,user.id)
+       assert.equal(new URL(url).searchParams.get('on_conflict'),'user_id,id')
+       entries.splice(0,1,row)
+       return reply(row,201)
+     }
+     if (!entries.length) return reply([])
+     if (new URL(url).searchParams.get('id') === 'lt.2020-01-01') {
+       return reply([{ ...entries[0],id:'2019-12-31',reflection:'Older entry' }])
+     }
+     const history = Array.from({length:499},(_,i)=>({...entries[0],
+       id:new Date(Date.UTC(2020,0,499-i)).toISOString().slice(0,10)}))
+     return reply([...entries,...history])
+   }
    if(url.includes('/study_plan'))return reply(tasks.map(t=>({...t,finished:0})))
    if(url.includes('/tasks')){
      if(method==='POST'){
@@ -84,6 +111,22 @@ try {
  await click('Use in Focus')
  assert.equal(tasks[0].goal,5)
  await click('Notes')
+ await click('Journal')
+ await click('Take a walk')
+ await click('Helped')
+ await p.locator('textarea').first().fill('A walk helped.')
+ await click('Save entry')
+ await p.getByText('Entry saved.').waitFor()
+ await p.reload()
+ await click('Journal')
+ assert.equal(await p.locator('textarea').first().inputValue(),'A walk helped.')
+ assert.equal(await p.getByRole('button',{name:'Helped',exact:true}).getAttribute('aria-pressed'),'true')
+ await p.getByLabel('Journal date').fill('2019-12-31')
+ assert.equal(await p.locator('textarea').first().inputValue(),'Older entry')
+ await click('Study tasks')
+ await click('Use in Focus')
+ await click('Notes')
+ await click('Notebook')
  await p.locator('#note').fill('retry me')
  await click('Save note')
  await p.getByRole('alert').waitFor()
@@ -126,14 +169,25 @@ try {
  await click('Notes')
  await p.getByText('retry me',{exact:true}).waitFor()
  p.on('dialog',d=>d.accept())
+ await click('Journal')
+ await p.locator('textarea').first().fill('private reflection')
+ await p.reload()
+ assert.equal(await p.locator('textarea').first().inputValue(),'private reflection')
+ await click('Notebook')
+ await p.locator('#note').fill('private draft')
  await click('Sign out')
  await p.locator('[name=email]').waitFor()
  assert.equal(notes.length,1)
  assert.equal(await p.locator('#note').count(),0)
+ assert.deepEqual(await p.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.startsWith('clarity-tab:'))),[])
  await p.locator('[name=email]').fill(user.email)
  await password.fill('test-value')
  await click('Sign in')
  await p.getByText('What will you focus on?').waitFor()
+ await click('Notes')
+ assert.equal(await p.locator('#note').inputValue(),'')
+ await click('Journal')
+ assert.equal(await p.locator('textarea').first().inputValue(),'A walk helped.')
  assert.deepEqual(errors,[])
  console.log('PASS: mocked Supabase login, save error, retry, lost response, outage recovery, reload and logout')
 }finally{await browser.close()}

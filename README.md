@@ -21,8 +21,9 @@ Open the local URL printed by Vite. The default demo stores saved data in the cu
 3. Save a quick thought while the timer runs. On completion, check that the task reads 1/5 and that the note appears under Mathematics.
 4. Review the session in **Progress**. In **Analytics**, compare focus time across 7 days, 4 weeks or 12 weeks.
 5. Open **Breathe** for a guided break. Returning to Focus preserves the study clock.
+6. Under **Notes → Journal**, record a habit you tried and review the past seven days. Existing Analytics installations need the [journal migration](clarity/supabase/journal.sql) once for account storage.
 
-Ending a session early affects the completion rate. Only completed sessions add study minutes and advance task goals. Reloading clears the active timer and unsaved drafts.
+Ending a session early affects the completion rate. Only completed sessions add study minutes and advance task goals. Refreshing the page keeps the active timer and unsaved drafts.
 
 ## How it works
 
@@ -30,6 +31,7 @@ Ending a session early affects the completion rate. Only completed sessions add 
 | --- | --- |
 | UI | React, JSX, Tailwind CSS and Vite |
 | Session state | [Workspace](clarity/src/App.jsx) owns the [session](clarity/src/hooks/useFocusSession.js) and a [deadline-based timer](clarity/src/hooks/useFocusTimer.js) |
+| Refresh recovery | [Tab storage](clarity/src/hooks/useStoredState.js) restores the timer, current page and drafts for each account |
 | Storage | [Storage adapter](clarity/src/storage.js) uses localStorage for the demo or Supabase Auth and PostgreSQL with row-level security |
 | Study history | [Records](clarity/src/hooks/useRecords.js) reuses the session ID when retrying a save |
 | Analytics | [Local calendar windows](clarity/src/screens/Analytics.jsx) compare completed minutes with the preceding period |

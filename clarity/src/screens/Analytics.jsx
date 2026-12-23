@@ -1,3 +1,4 @@
+import Glyph from '../components/Glyph'
 import { useState } from 'react'
 
 const ranges = [
@@ -49,57 +50,72 @@ export default function Analytics({ rows }) {
   const [picked, setPicked] = useState(null)
   const { buckets, minutes, previous, attempts, completed, active, pomodoro, length } = summarize(rows, range)
   const selected = buckets[picked] ?? buckets.at(-1)
-  const max = Math.max(1, ...buckets.map(b => b.minutes))
+  const [metric,setMetric] = useState('minutes')
+  const max = Math.max(1, ...buckets.map(b => b[metric]))
+  const best = buckets.reduce((top,b) => b.minutes>top.minutes ? b : top)
+  const share = minutes ? Math.round(100 * pomodoro / minutes) : 0
   const delta = minutes - previous
   const rate = attempts ? Math.round(completed / attempts * 100) + '%' : '—'
   const comparison = delta ? time(Math.abs(delta)) + (delta > 0 ? ' more' : ' less') : 'Same time'
   return <section className="page">
     <h1>Analytics</h1>
-    <div role="group" aria-label="Time period" className="mx-auto flex rounded-full border border-ink/25 p-1 text-sm">
+    <div role="group" aria-label="Time period" className="chipset">
       {ranges.map(option => <button key={option.label} aria-pressed={range === option}
         className={'min-h-11 rounded-full px-3 sm:px-5 ' + (range === option ? 'bg-pine text-canvas' : '')}
         onClick={() => { setRange(option); setPicked(null) }}>{option.label}</button>)}
     </div>
-    <section className="rounded-3xl border border-ink/15 bg-canvas/95 p-4 sm:p-6">
+    <section className="panel report">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div><h2 className="text-sm">Completed focus time</h2>
+        <div><h2 className="eyebrow"><Glyph name="chart"/>Completed focus time</h2>
           <strong className="font-serif text-4xl">{time(minutes)}</strong></div>
-        <p className="text-sm">{rows.length >= 500 ? 'Based on loaded history' :
+        <p className="comparison">{rows.length >= 500 ? 'Based on loaded history' :
           previous || minutes ? comparison + ' vs. previous ' + length + ' days' : 'No completed time in either period'}</p>
+      </div>
+      <div className="flex flex-wrap gap-2 mt-4 text-sm" role="group" aria-label="Chart metric">
+        {['minutes','count'].map(key => <button className="bubble" aria-pressed={metric===key} key={key}
+          onClick={()=>setMetric(key)}>{key==='minutes'?'Minutes':'Blocks'}</button>)}
       </div>
       <div className="mt-5 flex gap-1 border-b border-ink/15 pb-2" role="group" aria-label="Focus time by period">
         {buckets.map((b,i) => <button key={b.start.getTime()} aria-pressed={b === selected}
-          aria-label={b.dates + ', ' + b.minutes + ' minutes'} onClick={() => setPicked(i)}
+          aria-label={b.dates + ', ' + b[metric] + (metric==='minutes'?' minutes':' completed blocks')} onClick={() => setPicked(i)}
           className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2 rounded-lg pt-2 text-xs hover:bg-sage/40">
-          <span className="flex h-28 w-3/4 max-w-12 items-end rounded-md bg-ink/5">
-            <span className={'w-full rounded-md ' + (b === selected ? 'bg-pine' : 'bg-[#85a188]')}
-              style={{height: b.minutes ? Math.max(3,100*b.minutes/max) + '%' : 0}}/>
+          <span className="flex h-32 w-3/4 max-w-12 items-end rounded-full bg-ink/5">
+            <span key={metric+range.label} className={'bar-fill '+(b===selected?'selected':'')}
+              style={{height: b[metric] ? Math.max(3,100*b[metric]/max) + '%' : 0}}/>
           </span>
           <span className={(range.count === 12 ? 'max-sm:text-[10px] ' : '') +
             (b === selected ? 'font-bold underline underline-offset-4' : '')}>{range.count === 12
               ? <><span className="hidden sm:inline">W</span>{i+1}</> : b.label}</span>
         </button>)}
       </div>
-      <p className="mt-3 text-center text-sm" role="status">{selected.dates} · {time(selected.minutes)} · {selected.count} completed</p>
+      <p className="mt-3 text-center text-sm font-semibold" role="status">{selected.dates} · {time(selected.minutes)} · {selected.count} completed</p>
     </section>
     <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {[['Sessions',completed],['Completion',rate],['Active days',active + '/' + length],
-        ['Avg. session',completed ? time(Math.round(minutes/completed)) : '—']].map(([label,value]) =>
-        <div key={label} className="rounded-2xl border border-ink/15 bg-canvas/95 p-3 text-center">
+        ['Avg. session',completed ? time(Math.round(minutes/completed)) : '—']].map(([label,value],i) =>
+        <div key={label} className="stat-tile">
+          <span className="gem"><Glyph name={['check','target','calendar','clock'][i]}/></span>
           <dt className="text-sm">{label}</dt><dd className="text-2xl font-semibold">{value}</dd>
         </div>)}
     </dl>
-    <section className="rounded-2xl border border-ink/15 bg-canvas/95 p-5">
-      <h2 className="font-serif text-2xl font-semibold">Study modes</h2>
-      {minutes > 0 ? <>
-        <div className="my-3 h-2 overflow-hidden rounded-full bg-[#a4b89c]">
-          <div className="h-full bg-pine" style={{width: 100*pomodoro/minutes + '%'}}/>
+    <div className="grid gap-4 md:grid-cols-2">
+      <section className="panel flex items-center gap-4">
+        <div className="mode-ring" style={{'--pct':share+'%'}} aria-hidden="true"><b>{minutes ? share+'%' : '—'}</b></div>
+        <div><h2 className="section-title mb-2">Study modes</h2>
+          {minutes ? <div className="mode-key"><p>Pomodoro · {time(pomodoro)}</p><p>Timer · {time(minutes-pomodoro)}</p></div> :
+            <p>Complete a timer or Pomodoro round to see your breakdown.</p>}
         </div>
-        <div className="flex flex-wrap justify-between gap-2 text-sm">
-          <span>Pomodoro · {time(pomodoro)}</span><span>Timer · {time(minutes-pomodoro)}</span>
-        </div>
-      </> : <p className="mt-2">Complete a timer or Pomodoro round to see your breakdown.</p>}
-      <p className="mt-3 text-sm">{attempts - completed} ended early. Early endings affect completion only. Breaks are excluded.</p>
-    </section>
+      </section>
+      <section className="panel insight">
+        <p className="eyebrow"><Glyph name="spark"/>A closer look</p>
+        <h2 className="section-title my-2">{!minutes ? 'Find your rhythm' : range.step===1 ? 'Your biggest day' : 'Your biggest week'}</h2>
+        {minutes ? <button className="text-left font-semibold underline underline-offset-4" onClick={()=>{
+          setPicked(buckets.indexOf(best))
+          setMetric('minutes')
+          document.querySelector('.report').scrollIntoView({block:'center'})
+        }}>{best.dates} · {time(best.minutes)} ↗</button> : <p>Start with a short session to see your first pattern.</p>}
+        <p className="text-sm mt-2">{attempts-completed} ended early. Early endings affect completion only. Breaks are excluded.</p>
+      </section>
+    </div>
   </section>
 }

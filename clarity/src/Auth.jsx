@@ -39,7 +39,7 @@ export default function Auth({ children }) {
   if (partialConfig) return <p>Configure both Supabase variables or remove both for the local demo.</p>
   if (user === undefined) return <p className="p-10">Opening Clarity…</p>
   if (user) return children(user)
-  return <main className="mx-auto max-w-md px-6 pt-[15svh]">
+  return <main className="mx-auto w-full max-w-md px-6 pt-[clamp(1.5rem,10svh,8rem)] pb-40 md:pb-[26vw] xl:pb-[16vw]">
     <h1 className="font-serif text-5xl font-semibold">Clarity</h1>
     <form onSubmit={submit} className="my-8 grid gap-4">
       <h2 className="text-xl">{join ? 'Create your study space' : 'Sign in to your study space'}</h2>

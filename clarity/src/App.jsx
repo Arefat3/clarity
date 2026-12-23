@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useFocusMode } from './hooks/useFocusMode.js'
 import Header from './components/Header.jsx'
 import Focus from './screens/Focus.jsx'
@@ -10,9 +10,8 @@ import Auth from './Auth.jsx'
 import { cloud, clearDemo } from './storage'
 import { useFocusSession } from './hooks/useFocusSession.js'
 import { useRecords } from './hooks/useRecords.js'
+import { clearStoredState, useStoredState } from './hooks/useStoredState.js'
 import lake from './assets/clarity-lake.jpg'
-
-const screenKey = 'clarity-screen'
 
 export default function App() {
   return <div className="relative isolate flex min-h-svh flex-col overflow-x-clip bg-canvas font-sans text-ink">
@@ -22,29 +21,34 @@ export default function App() {
 }
 
 function Workspace({ user }) {
-  const [screen, setScreen] = useState(() => sessionStorage.getItem(screenKey) || 'focus')
-  const [draft, setDraft] = useState({ text: '', id: null })
-  const [planner, setPlanner] = useState(false)
-  const [planDraft, setPlanDraft] = useState({ body: '', subject: '', goal: '5' })
-  const session = useFocusSession()
+  const [screen, setScreen] = useStoredState(user.id + ':screen', 'focus')
+  const [draft, setDraft] = useStoredState(user.id + ':note', { text: '', id: null })
+  const [planner, setPlanner] = useStoredState(user.id + ':planner', false)
+  const [planDraft, setPlanDraft] = useStoredState(user.id + ':plan', { body: '', subject: '', goal: '5' })
+  const [journal, setJournal] = useStoredState(user.id + ':journal', false)
+  const goalKey = 'clarity-target-' + user.id
+  const [goal, setGoal] = useState(() => {
+    const saved = Number(localStorage.getItem(goalKey))
+    return [15,30,45,60,90,120].includes(saved) ? saved : 30
+  })
+  const session = useFocusSession(user.id)
   const mode = useFocusMode(session.view === 'focus')
   const store = useRecords(user.id, session)
   const selected = store.records?.tasks?.find(item => item.id === session.taskId)
   const pending = store.saving || store.blockState === 'saving'
 
-  useEffect(() => sessionStorage.setItem(screenKey, screen), [screen])
-
   async function leave() {
     if (!confirm(cloud ? 'Sign out? Unsaved drafts and the current timer will be lost.' :
-      'Delete all local demo tasks, notes, drafts and history and reset the timer?')) return
+      'Delete local journal entries, tasks, notes, drafts, goals and history and reset the timer?')) return
     try {
       if (cloud) {
         const { error } = await cloud.auth.signOut({ scope: 'local' })
         if (error) throw error
-        sessionStorage.removeItem(screenKey)
+        clearStoredState()
       } else {
         clearDemo()
-        sessionStorage.removeItem(screenKey)
+        localStorage.removeItem(goalKey)
+        clearStoredState()
         location.reload()
       }
     } catch { alert('Could not complete that action. Try again.') }
@@ -67,12 +71,13 @@ function Workspace({ user }) {
       </div>}
       {!store.records && !store.problem && <p role="status" className="text-center">Loading your workspace…</p>}
       {store.records && <>
-        {screen === 'focus' && <Focus mode={mode} store={store} openPlan={() => { setPlanner(true); setScreen('notes') }} session={{...session, saving:store.saving, blockState:store.blockState, skipRetry:store.skipRetry}}
+        {screen === 'focus' && <Focus mode={mode} store={store} openPlan={() => { setPlanner(true); setJournal(false); setScreen('notes') }} session={{...session, saving:store.saving, blockState:store.blockState, skipRetry:store.skipRetry}}
           onSaveNote={saveThought} onNavigate={setScreen} />}
-        {screen === 'notes' && <Notes session={session} planner={planner} setPlanner={setPlanner} planDraft={planDraft}
+        {screen === 'notes' && <Notes session={session} journal={journal} setJournal={setJournal} planner={planner} setPlanner={setPlanner} planDraft={planDraft}
           setPlanDraft={setPlanDraft} onFocus={() => setScreen('focus')} store={store} draft={draft} setDraft={setDraft} />}
         {screen === 'analytics' && <Analytics rows={store.records.focus_sessions} />}
-        {screen === 'progress' && <Progress rows={store.records.focus_sessions} />}
+        {screen === 'progress' && <Progress rows={store.records.focus_sessions} goal={goal}
+          setGoal={n => { setGoal(n); localStorage.setItem(goalKey,String(n)) }} onFocus={()=>setScreen('focus')} />}
         {screen === 'breathe' && <Breathe onBack={() => setScreen('focus')} />}
       </>}
     </main>

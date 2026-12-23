@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
+import { useStoredState } from './useStoredState.js'
 
 // Deadlines prevent drift when background tabs throttle intervals.
-export function useFocusTimer(initialMs) {
-  const [durationMs, setDurationMs] = useState(initialMs)
-  const [endAt, setEndAt] = useState(null)
-  const [pausedLeft, setPausedLeft] = useState(initialMs)
+export function useFocusTimer(initialMs, storageKey) {
+  const key = name => storageKey && `${storageKey}:${name}`
+  const [durationMs, setDurationMs] = useStoredState(key('duration'), initialMs)
+  const [endAt, setEndAt] = useStoredState(key('endAt'), null)
+  const [pausedLeft, setPausedLeft] = useStoredState(key('pausedLeft'), initialMs)
+  const [finishedAt, setFinishedAt] = useStoredState(key('finishedAt'), null)
   const [now, setNow] = useState(() => Date.now())
 
   const isRunning = endAt !== null
@@ -17,6 +20,7 @@ export function useFocusTimer(initialMs) {
     function tick() {
       const t = Date.now()
       if (t >= endAt) {
+        setFinishedAt(endAt)
         setEndAt(null)
         setPausedLeft(0)
       } else {
@@ -54,7 +58,9 @@ export function useFocusTimer(initialMs) {
 
   function pause() {
     if (!isRunning) return
-    setPausedLeft(readRemaining())
+    const remaining = readRemaining()
+    if (remaining === 0) setFinishedAt(endAt)
+    setPausedLeft(remaining)
     setEndAt(null)
   }
 
@@ -64,5 +70,5 @@ export function useFocusTimer(initialMs) {
     setPausedLeft(ms)
   }
 
-  return { durationMs, msLeft, isRunning, isFinished, readRemaining, begin, resume, pause, reset }
+  return { durationMs, msLeft, isRunning, isFinished, finishedAt, readRemaining, begin, resume, pause, reset }
 }
