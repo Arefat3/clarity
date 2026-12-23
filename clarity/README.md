@@ -1,6 +1,6 @@
 # Clarity | A quiet study workspace
 
-Start a timed task, capture distracting thoughts, then review completed study time. The app keeps the current session alive as you move between Focus, Notes, Breathe and Progress.
+Start a timed task, capture distracting thoughts, then review completed study time. The app keeps the current session alive as you move between Focus, Notes, Breathe, Progress and Analytics.
 
 ## Run the demo
 
@@ -17,7 +17,7 @@ With both environment settings absent, the app stores saved notes and finished s
 
 ## Enable accounts and Postgres
 
-1. In a **fresh** Supabase project, run the entire `supabase/schema.sql` once in the SQL editor. It creates two tables, indexes, constraints, grants and ownership policies. If tables already exist, stop and compare schemas before migrating.
+1. In a **fresh** Supabase project, run `supabase/schema.sql` once, then `supabase/tasks.sql` once in the SQL editor. For an existing project with the original advanced schema, add `supabase/tasks.sql` if the planner is missing, then run `supabase/durations.sql` once to upgrade the old timer constraints. Skip durations.sql on new installations. It adds the tasks table, study_plan view, notes.subject and focus_sessions.task_id. Compare any other existing schema before migrating.
 2. Copy `.env.example` to `.env.local` alongside package.json. Set `VITE_SUPABASE_URL` to the project URL and `VITE_SUPABASE_PUBLISHABLE_KEY` to its publishable key. Vite exposes these values to the browser. Never put a secret or service role key here. Keep local settings out of Git.
 3. Restart Vite. Rebuild after environment changes if using preview or deploying. Verify the sign-in screen appears. Local demo data stays separate.
 4. Test email and password sign-up, confirmation if required, sign-in and sign-out. Check the project's redirect URL and email delivery settings. Prepare two confirmed test users ahead of the presentation if email delivery is limited.
@@ -26,43 +26,60 @@ With both environment settings absent, the app stores saved notes and finished s
 
 See Supabase's [keys](https://supabase.com/docs/guides/getting-started/api-keys), [row security](https://supabase.com/docs/guides/database/postgres/row-level-security) and [email delivery](https://supabase.com/docs/guides/auth/auth-smtp) guides.
 
+## Study workflow
+
+- In Notes, select Study tasks. Give a task a name, subject and target of 1 to 99 sessions. Choose Use in Focus to link a timer. Editing the title on Focus turns it into a one-time session. After a break the task stays selected. Finish for today clears the selection.
+- Only confirmed, completed sessions advance a goal. A task can span multiple Pomodoro cycles. Removing it preserves the session titles and Progress history. The cloud view counts all completed rows for that task using the signed-in user's permissions. Local demo mode derives counts from browser history.
+- The notebook groups by subject. Choose an existing subject or type a new one. Quick thoughts use the linked task's subject. Search filters the current tab by text or subject. Unsent drafts reset on reload.
+- Timer suggestions use a simple rule. After two early endings try one shorter preset. After three completions at the same duration try one longer preset. Cycle rounds are excluded. A suggestion never changes the timer on its own.
+- During a session select Enter focus mode. Navigation hides, and the app requests browser fullscreen. Leaving the mode or ending early requires confirmation inside Clarity. If the browser refuses fullscreen, the quiet layout still works. Escape may exit browser fullscreen independently. Switching apps is always possible.
+- For the real account check, create Study math with a five-session goal. End early once, then finish a timer. Verify 1/5 after reload, confirm a quick thought is grouped under the subject, and check a second user cannot see it.
+
 ## Behavior and limits
 
-- Standard blocks offer 15, 25, 45 and 60 minutes. Cycles use 25-minute blocks with 5-minute breaks and a 20-minute break after round four. Entering the break after completion advances the round. Ending early earns no round. No automatic next start.
+- Timer offers four presets and any whole number of minutes from 1 to 180. Pomodoro defaults to 25 minutes of focus, 5 minutes of rest and a 20-minute long break after round four. Focus can be 1–180 minutes, short breaks 1–30 and long breaks up to 60, longer than short breaks. Modes remember separate durations until reload. Entering the break after completion advances the round. Ending early earns no round. No automatic next start.
 - Only finished blocks contribute completed minutes. Early endings count toward attempts. Progress groups records by local end date, displays seven days and lists 12 recent sessions. Cloud loading reads the newest 500 rows per table. There is no live sync across tabs.
-- Saved records survive reload. Drafts, pending writes, the current countdown and round position live in memory. Reload or sign-out loses them. A failed block save needs a retry. Sound stops when the running screen unmounts.
+- Saved records survive reload. Drafts, pending writes, the current countdown and round position live in memory. Reload or sign-out loses them. If a save fails, retry with the same ID. If the connection stays down, choose **Continue without retrying** on Focus and confirm to unlock the break and finish buttons. This ends retries for that block. A lost reply may mean the server already saved it. Reload after reconnecting to check Progress, once any drafts are saved. Sound stops when the running screen unmounts.
 - The browser supplies timing data. This is a personal study tool, with no verification of attention or protection against clock changes.
 
-## Optional tests
+## Analytics
 
-Use a clean demo build without cloud settings. From the app folder run
+Choose 7 days, 4 weeks or 12 weeks. Each range ends today. Weekly bars represent consecutive seven-day windows. Select a bar to read its dates, duration and count. The comparison uses the preceding window of equal length. A day is active when at least one block was completed. Average duration and the Timer vs. Pomodoro split use completed blocks. Completion rate includes early endings in the denominator.
+
+Analytics uses the same loaded history as Progress. At the cloud limit of 500 sessions, older totals can be incomplete and comparisons are hidden. Timer settings and active countdowns reset on reload.
+
+## Run all automated checks
+
+Use Node 24. From the app folder with package.json, install the app and test dependencies once.
 
 ```sh
-npm run build
-npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
-```
-
-In a second terminal from the app folder run
-
-```sh
-cd tests
 npm ci
-npx playwright install chromium
-npm test
-npm run policies
+npm ci --prefix tests
+npx --prefix tests playwright install chromium
 ```
 
-If the Chromium download fails, use an installed Chrome instead. In PowerShell run `$env:CLARITY_CHROMIUM='C:\Program Files\Google\Chrome\Application\chrome.exe'` before `npm test`.
+Close any previews using ports 4173 and 4183. Then run
 
-Playwright exercises the UI with a simulated clock. PGlite tests the schema in a temporary database with simulated identities. Neither check requires a real account.
-
-For a mocked sign-in and retry test, stop the preview. In Windows PowerShell in the app folder, use a fresh terminal with no live settings and run
-
-```powershell
-$env:VITE_SUPABASE_URL='https://example.supabase.co'
-$env:VITE_SUPABASE_PUBLISHABLE_KEY='sb_publishable_mock'
-npm run build
-npm run preview -- --host 127.0.0.1 --port 4183 --strictPort
+```sh
+npm run verify
 ```
 
-Run `npm run mock` from tests in a separate terminal. Close the mock terminal and rebuild from a fresh shell before using the app again. This test intercepts requests and never validates a hosted database.
+If the Chromium download fails, use an installed Chrome instead. In PowerShell run `$env:CLARITY_CHROMIUM='C:\Program Files\Google\Chrome\Application\chrome.exe'` before the verification command.
+
+The runner uses temporary builds. It overrides both Supabase settings for the test process, leaves .env.local and dist untouched, and stops each preview after the checks.
+
+- PGlite checks SQL constraints and account separation with simulated users.
+- Playwright intercepts mock account requests and checks sign-in, retries, a lost response, a sustained failure, and sign-out.
+- A separate Playwright run checks the browser demo, notes, focus cycles, progress and breathing with a simulated clock.
+
+These tests work without a hosted project. Complete the two-account checks above with real test accounts before claiming live verification.
+
+## Breathing guide references
+
+These are short practice timers, with labels for when a student might want to use them. They do not measure attention, treat sleep disorders or guarantee specific results. Keep a comfortable pace. Stop if uncomfortable.
+
+- Relax uses gentle five-count breathing in both directions, adapted from the [NHS breathing exercise](https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/).
+- Focus uses four equal phases of box breathing, based on [Cleveland Clinic's guide](https://health.clevelandclinic.org/box-breathing-benefits). Rest is the pause after breathing out. Choose Relax or Bedtime to avoid holds.
+- Bedtime is a quiet wind-down using a four-second inhale and six-second exhale from the [University of Pittsburgh resource](https://www.starcenter.pitt.edu/sites/default/files/goodyear-handout-self-care_and_mindfulness_techniques_0.pdf#page=2).
+
+Each guide has its own deadline and stops when leaving Breathe. The SVG illustration stays still when reduced motion is enabled. The phase text remains available throughout.

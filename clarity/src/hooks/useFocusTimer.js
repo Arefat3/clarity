@@ -1,17 +1,10 @@
 import { useEffect, useState } from 'react'
 
-// A countdown clock. Every component that calls this hook gets its own clock:
-//   - App's session uses one for focus blocks and breaks. App never leaves the
-//     page, so that clock keeps running while another screen is showing.
-//   - Breathe uses a second one, which ends when you leave that screen.
-//
-// Time source: we store the moment the block ends (endAt) and compare it with
-// Date.now(). We never count ticks, because browsers slow intervals down in
-// background tabs; the clock is right as soon as the next tick arrives.
+// Deadlines prevent drift when background tabs throttle intervals.
 export function useFocusTimer(initialMs) {
-  const [durationMs, setDurationMs] = useState(initialMs) // length of the current block
-  const [endAt, setEndAt] = useState(null) // a timestamp while running, else null
-  const [pausedLeft, setPausedLeft] = useState(initialMs) // ms left while not running
+  const [durationMs, setDurationMs] = useState(initialMs)
+  const [endAt, setEndAt] = useState(null)
+  const [pausedLeft, setPausedLeft] = useState(initialMs)
   const [now, setNow] = useState(() => Date.now())
 
   const isRunning = endAt !== null
@@ -24,7 +17,7 @@ export function useFocusTimer(initialMs) {
     function tick() {
       const t = Date.now()
       if (t >= endAt) {
-        setEndAt(null) // the block is over: stop at exactly 0
+        setEndAt(null)
         setPausedLeft(0)
       } else {
         setNow(t)
@@ -33,7 +26,6 @@ export function useFocusTimer(initialMs) {
 
     tick()
     const id = setInterval(tick, 250)
-    // When the student returns to the tab, update at once instead of waiting.
     document.addEventListener('visibilitychange', tick)
     return () => {
       clearInterval(id)
@@ -41,7 +33,6 @@ export function useFocusTimer(initialMs) {
     }
   }, [isRunning, endAt])
 
-  // Start a new block of `ms` milliseconds right away.
   function begin(ms) {
     const t = Date.now()
     setDurationMs(ms)
@@ -57,7 +48,6 @@ export function useFocusTimer(initialMs) {
     setEndAt(t + pausedLeft)
   }
 
-  // Button handlers need the time at the click, not the previous display tick.
   function readRemaining() {
     return isRunning ? Math.max(0, endAt - Date.now()) : pausedLeft
   }
@@ -68,7 +58,6 @@ export function useFocusTimer(initialMs) {
     setEndAt(null)
   }
 
-  // Stop and go back to a full block (of a new length, if given).
   function reset(ms = durationMs) {
     setEndAt(null)
     setDurationMs(ms)

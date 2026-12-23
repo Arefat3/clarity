@@ -1,12 +1,11 @@
-// Workspace owns navigation and passes the current account and save status.
 const links = [
   { id: 'focus', label: 'Focus' },
   { id: 'notes', label: 'Notes' },
   { id: 'breathe', label: 'Breathe' },
   { id: 'progress', label: 'Progress' },
+  { id: 'analytics', label: 'Analytics' },
 ]
 
-// The Clarity mark: an open circle with a dot.
 function Mark() {
   return (
     <svg viewBox="0 0 32 32" aria-hidden="true" className="h-8 w-8 shrink-0">
@@ -36,7 +35,7 @@ export default function Header({ screen, onNavigate, user, leave, pending }) {
         </button>
 
         <nav className="max-lg:order-last max-lg:w-full" aria-label="Main">
-          <ul className="flex flex-wrap items-center justify-center gap-0 sm:gap-6">
+          <ul className="flex flex-wrap items-center justify-center gap-0 sm:gap-3">
             {links.map((link) => {
               const active = screen === link.id
               return (
@@ -45,7 +44,7 @@ export default function Header({ screen, onNavigate, user, leave, pending }) {
                     onClick={() => onNavigate(link.id)}
                     aria-current={active ? 'page' : undefined}
                     className={
-                      'relative flex min-h-11 items-center rounded-md px-1.5 text-sm sm:px-3 sm:text-lg transition-colors ' +
+                      'relative flex min-h-11 items-center rounded-md px-1 text-xs min-[390px]:text-sm sm:px-3 sm:text-lg transition-colors ' +
                       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine ' +
                       (active
                         ? 'font-semibold text-ink after:absolute after:inset-x-3 after:bottom-1 after:h-0.5 after:rounded-full after:bg-ink'

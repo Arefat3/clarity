@@ -1,15 +1,11 @@
 import { useEffect, useState } from 'react'
 import { cloud, partialConfig } from './storage'
 
-// Shows the sign-in form, or the app once we know who the user is.
-// Demo mode skips signing in and uses one local user called 'demo'.
-// user: undefined = still checking, null = signed out, object = signed in
 export default function Auth({ children }) {
   const [user, setUser] = useState(cloud ? undefined : { id: 'demo' })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [join, setJoin] = useState(false)
-  // Supabase calls this function at the start and on every sign-in or sign-out.
   useEffect(() => {
     if (!cloud) return
     const { data } = cloud.auth.onAuthStateChange((event, session) => {

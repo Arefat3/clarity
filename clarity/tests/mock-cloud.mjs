@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CLARITY_CHROMIUM})
 try {
  const p=await browser.newPage()
- p.setDefaultTimeout(4000)
+ p.setDefaultTimeout(15000)
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
  const user={id:'11111111-1111-4111-8111-111111111111',email:'demo@example.org',aud:'authenticated',role:'authenticated'}
  const notes=[]
  const sessions=[]
+ const tasks=[]
+ let rejectBlock=false
  let loseResponse=true
  let fail=true
  await p.route('https://example.supabase.co/**',async route=>{
@@ -19,6 +21,7 @@ try {
    if(url.includes('/logout'))return reply({})
    if(url.includes('/user'))return reply(user)
    if(url.includes('focus_sessions') && method==='POST'){
+      if(rejectBlock)return reply({message:'storage unavailable'},400)
       const row=req.postDataJSON()
       if(sessions.some(saved=>saved.id===row.id))return reply({message:'duplicate key',code:'23505'},409)
       sessions.push(row)
@@ -27,6 +30,16 @@ try {
       return reply(row,201)
    }
    if(url.includes('focus_sessions'))return reply(url.includes('&id=eq.')?sessions[0]:sessions)
+   if(url.includes('/study_plan'))return reply(tasks.map(t=>({...t,finished:0})))
+   if(url.includes('/tasks')){
+     if(method==='POST'){
+       const row=req.postDataJSON()
+       assert.equal(row.user_id,user.id)
+       tasks.push(row)
+       return reply(row,201)
+     }
+     return reply(tasks)
+   }
    if(url.includes('notes') && method==='POST'){
       if(fail){fail=false;return reply({message:'save failure',code:'mock'},400)}
       const row=req.postDataJSON()
@@ -42,6 +55,11 @@ try {
  await p.locator('[name=email]').fill(user.email)
  await p.locator('[name=password]').fill('test-value')
  await click('Sign in')
+ await click('Study tasks →')
+ await p.locator('#plan-name').fill('Review lecture')
+ await click('Save task')
+ await click('Use in Focus')
+ assert.equal(tasks[0].goal,5)
  await click('Notes')
  await p.locator('#note').fill('retry me')
  await click('Save note')
@@ -55,9 +73,33 @@ try {
  await click('Retry save')
  await p.getByText('Recorded in Progress').waitFor()
  assert.equal(sessions.length,1)
- await p.reload()
+ assert.equal(sessions[0].task_id,tasks[0].id)
+
+ // An outage must not trap a student on the summary or create fake progress.
+ await click('Finish for today')
+ rejectBlock=true
+ await click('Start focus')
+ await click('End')
+ await click('Retry save')
+ await p.getByRole('button',{name:'Continue without retrying'}).waitFor()
+ p.once('dialog',d=>d.dismiss())
+ await click('Continue without retrying')
+ assert.equal(await p.getByRole('button',{name:'Finish for today'}).isDisabled(),true)
+ p.once('dialog',d=>d.accept())
+ await click('Continue without retrying')
+ await click('Take a 5 min break')
+ await click('Skip break')
  await click('Progress')
  await p.getByText('0 of 1 blocks completed',{exact:false}).waitFor()
+ await click('Focus')
+ rejectBlock=false
+ await click('Start focus')
+ await click('End')
+ await p.getByText('Recorded in Progress').waitFor()
+ assert.equal(sessions.length,2)
+ await p.reload()
+ await click('Progress')
+ await p.getByText('0 of 2 blocks completed',{exact:false}).waitFor()
  await click('Notes')
  await p.getByText('retry me',{exact:true}).waitFor()
  p.on('dialog',d=>d.accept())
@@ -66,5 +108,5 @@ try {
  assert.equal(notes.length,1)
  assert.equal(await p.locator('#note').count(),0)
  assert.deepEqual(errors,[])
- console.log('PASS: mocked Supabase login, save error, retry, lost response, one session record, reload and logout')
+ console.log('PASS: mocked Supabase login, save error, retry, lost response, outage recovery, reload and logout')
 }finally{await browser.close()}

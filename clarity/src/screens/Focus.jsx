@@ -1,28 +1,20 @@
+import StudyPlan from '../components/StudyPlan.jsx'
 import Sound from '../components/Sound.jsx'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DURATIONS } from '../hooks/useFocusSession.js'
 
-// The Focus screen (Feature 1). It only shows the session; the session itself
-// lives in App (see src/hooks/useFocusSession.js), so it keeps running while
-// another screen is open. Four views, one per step:
-//   Setup -> Running -> Complete -> Break -> back to Setup
-
-// Turns 1500 seconds into "25:00"
 function formatTime(totalSeconds) {
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
-// Turns milliseconds into "25 minutes", "1 minute" or "under a minute"
 function formatMinutes(ms) {
   const minutes = Math.floor(ms / 60000)
   if (minutes < 1) return 'under a minute'
   return minutes === 1 ? '1 minute' : `${minutes} minutes`
 }
 
-// Shared styles, so every button looks like part of one family. These hold
-// no height or text size: each button adds its own, so two sizes never clash.
 const focusRing = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pine'
 const primaryButton =
   'flex items-center justify-center gap-3 rounded-full bg-pine px-8 font-semibold text-canvas ' +
@@ -36,7 +28,6 @@ const quietButton =
   'flex min-h-11 items-center gap-2 rounded-md px-3 text-lg text-ink/85 transition-colors hover:text-ink ' + focusRing
 const headingClass = 'font-serif font-semibold text-[clamp(2.25rem,5vw,5rem)] leading-[1.05] tracking-tight text-balance text-ink'
 
-// Countdown in big tabular numbers, so the digits don't jump as they change.
 function Countdown({ msLeft }) {
   return (
     <p
@@ -79,12 +70,11 @@ function CheckIcon({ className }) {
   )
 }
 
-// 1. Choose a task (optional) and a length, then start.
-function Setup({ session, onNavigate }) {
+function Setup({ openPlan, store, session, onNavigate }) {
   const { task, setTask, minutes, setMinutes, startFocus, breakOver } = session
 
   function handleSubmit(event) {
-    event.preventDefault() // stop the browser reloading the page
+    event.preventDefault()
     startFocus()
   }
 
@@ -113,14 +103,32 @@ function Setup({ session, onNavigate }) {
         />
       </div>
 
+      <StudyPlan openPlan={openPlan} session={session} store={store} />
+
       <div className="flex rounded-full border border-ink/50 p-1" role="group" aria-label="Study mode">
         {[false, true].map(cycle => <button key={String(cycle)} type="button"
           aria-pressed={session.cycles === cycle} onClick={() => session.chooseMode(cycle)}
           className={'min-h-11 rounded-full px-4 ' + (session.cycles === cycle ? 'bg-sage font-semibold' : '')}>
-          {cycle ? 'Focus cycles' : 'Timer'}
+          {cycle ? 'Pomodoro' : 'Timer'}
         </button>)}
       </div>
-      {session.cycles ? <p className="text-center">25 min focus · 5 min break<br/>20 min break after round 4</p> :
+      {session.cycles ? <div className="grid w-full max-w-xl gap-3 text-center">
+        <p className="text-sm">Four focus rounds · Long break after round 4</p>
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          {[['focus','Focus',180],['short','Short break',30],['long','Long break',60]].map(([key,label,max]) =>
+            <label key={key} className="min-w-0 text-sm font-medium">{label}
+              <input type="number" min="1" max={max} step="1" required aria-label={label+' minutes'}
+                value={session.pomodoro[key]} className="field text-center text-xl tabular-nums"
+                onChange={e => session.setPomodoro({...session.pomodoro, [key]: e.target.value})}/>
+            </label>)}
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm">
+          <span>Durations in minutes</span>
+          <button type="button" className="underline underline-offset-4"
+            onClick={() => session.setPomodoro({focus:'25', short:'5', long:'20'})}>Reset to 25 / 5 / 20</button>
+        </div>
+      </div> : <>
+
       <fieldset className="grid w-full max-w-xl grid-cols-2 gap-1.5 min-[386px]:grid-cols-4 sm:gap-5">
         <legend className="sr-only">Session length</legend>
         {DURATIONS.map((m) => (
@@ -138,9 +146,21 @@ function Setup({ session, onNavigate }) {
             </span>
           </label>
         ))}
-      </fieldset>}
+      </fieldset>
+      <label className="-mt-3 flex items-center justify-center gap-3 text-sm">
+        Custom duration
+        <input aria-label="Custom minutes" type="number" min="1" max="180" step="1" required
+          className="min-h-11 w-20 rounded-xl border border-ink/40 bg-canvas/80 px-2 text-center text-lg"
+          value={session.plain} onChange={event => setMinutes(event.target.value)} />
+        min
+      </label>
+      </>}
+      {!session.ready && <p role="alert" className="max-w-md text-center text-sm">
+        Use whole minutes from 1 to 180 for focus.
+        {session.cycles && ' Short breaks can be 1–30 minutes. Long breaks must be longer, up to 60 minutes.'}
+      </p>}
 
-      <button type="submit" className={primaryButton + ' min-h-16 w-full text-2xl'}>
+      <button type="submit" disabled={!session.ready} className={primaryButton + ' min-h-16 w-full text-2xl'}>
         <PlayIcon />
         {session.cycles ? 'Start round ' + session.round : 'Start focus'}
       </button>
@@ -159,11 +179,17 @@ function Setup({ session, onNavigate }) {
   )
 }
 
-// 2. The block is running: task, clock, progress, controls, quick capture.
-function Running({ session, onSaveNote }) {
+function Running({ mode, session, onSaveNote }) {
   const { task, timer, endFocus } = session
   const { thoughtDraft: thought, setThoughtDraft: setThought } = session
   const [saved, setSaved] = useState(false)
+
+  const dialog = useRef(null)
+  const [ending, setEnding] = useState(false)
+  function ask(shouldEnd) {
+    setEnding(shouldEnd)
+    dialog.current.showModal()
+  }
 
   const progress = 1 - timer.msLeft / timer.durationMs
 
@@ -195,12 +221,31 @@ function Running({ session, onSaveNote }) {
         <button onClick={timer.isRunning ? timer.pause : timer.resume} className={primaryButton + ' min-h-12 min-w-0 flex-1 text-lg'}>
           {timer.isRunning ? 'Pause' : 'Resume'}
         </button>
-        <button onClick={endFocus} className={outlineButton + ' min-h-12 min-w-0 flex-1 text-lg'}>
+        <button onClick={() => mode.active ? ask(true) : endFocus()} className={outlineButton + ' min-h-12 min-w-0 flex-1 text-lg'}>
           End
         </button>
       </div>
 
-      <Sound />
+      <div className="flex flex-wrap items-center justify-center gap-x-6">
+        <Sound />
+        <button className="link" onClick={() => mode.active ? ask(false) : mode.enter()}>
+          {mode.active ? 'Leave focus mode' : 'Enter focus mode'}
+        </button>
+      </div>
+      {mode.active && !mode.fullscreen && <p role="status" className="text-sm">Focus mode is on in this tab.</p>}
+      <dialog ref={dialog} className="m-auto max-w-[90vw] rounded-2xl bg-canvas p-6 text-ink backdrop:bg-ink/40"
+        aria-labelledby="exit-question">
+        <h2 id="exit-question" className="font-serif text-2xl">{ending ? 'End this session early?' : 'Leave focus mode?'}</h2>
+        <p className="my-3">{ending ? 'This session will not count toward your goal.' : 'Your timer will keep its current state.'}</p>
+        <div className="flex flex-wrap justify-center gap-4">
+          <button className="solid" onClick={() => dialog.current.close()}>Stay focused</button>
+          <button className="link" onClick={() => {
+            dialog.current.close()
+            mode.leave()
+            if (ending) endFocus()
+          }}>{ending ? 'End session' : 'Leave mode'}</button>
+        </div>
+      </dialog>
       <form onSubmit={saveThought} className="mt-2 flex w-full min-w-0 flex-col gap-2 text-left">
         <label htmlFor="thought" className="font-semibold text-ink">
           Save a thought for later
@@ -233,8 +278,14 @@ function Running({ session, onSaveNote }) {
   )
 }
 
-// 3. The block is over (finished, or ended early with End).
-function Complete({ session, onNavigate, onSaveNote }) {
+function Complete({ selected, session, onNavigate, onSaveNote }) {
+  const canLeave = session.blockState === 'saved' || session.blockState === 'skipped'
+  function confirmSkip() {
+    if (confirm('Stop retrying? This block may be missing from Progress. You cannot retry it later.')) {
+      session.skipRetry()
+    }
+  }
+
   const { task, completed, focusedMs, thoughts, breakMinutes, startBreak, finishForToday } = session
 
   return (
@@ -252,6 +303,9 @@ function Complete({ session, onNavigate, onSaveNote }) {
         {formatMinutes(focusedMs)}
       </p>
 
+      {selected && <p className="rounded-full bg-sage px-4 py-2 text-sm">
+        {selected.finished}/{selected.goal} sessions{selected.finished >= selected.goal && ' · Goal reached'}
+      </p>}
       {session.thoughtDraft.trim() && (
         <section aria-label="Unsent thought" className="flex w-full flex-col items-center gap-2">
           <p className="max-w-full [overflow-wrap:anywhere]">Unsent thought: {session.thoughtDraft}</p>
@@ -274,9 +328,15 @@ function Complete({ session, onNavigate, onSaveNote }) {
         </button>
       )}
 
-      <p role="status">{session.blockState === 'saved' ? 'Recorded in Progress' :
-        session.blockState === 'failed' ? 'Save failed' : 'Saving…'}</p>
-      <fieldset disabled={session.saving || session.blockState !== 'saved'} className="mt-2 grid w-full gap-4 sm:grid-cols-[1.4fr_1fr]">
+      {session.blockState === 'failed' ? (
+        <button type="button" className={quietButton} onClick={confirmSkip}>
+          Continue without retrying
+        </button>
+      ) : (
+        <p role="status">{session.blockState === 'saved' ? 'Recorded in Progress' :
+          session.blockState === 'skipped' ? 'Save unconfirmed. Check Progress after reloading.' : 'Saving…'}</p>
+      )}
+      <fieldset disabled={session.saving || !canLeave} className="mt-2 grid w-full gap-4 sm:grid-cols-[1.4fr_1fr]">
         <button onClick={startBreak} className={primaryButton + ' min-h-14 text-xl'}>
           Take a {breakMinutes} min break
         </button>
@@ -288,7 +348,6 @@ function Complete({ session, onNavigate, onSaveNote }) {
   )
 }
 
-// 4. A short break between blocks.
 function Break({ session, onNavigate }) {
   const { task, timer, skipBreak } = session
 
@@ -317,15 +376,15 @@ function Break({ session, onNavigate }) {
   )
 }
 
-export default function Focus({ session, onSaveNote, onNavigate }) {
+export default function Focus({ mode, openPlan, store, session, onSaveNote, onNavigate }) {
   switch (session.view) {
     case 'focus':
-      return <Running session={session} onSaveNote={onSaveNote} />
+      return <Running mode={mode} session={session} onSaveNote={onSaveNote} />
     case 'complete':
-      return <Complete session={session} onNavigate={onNavigate} onSaveNote={onSaveNote} />
+      return <Complete selected={store.records.tasks?.find(item => item.id === session.taskId)} session={session} onNavigate={onNavigate} onSaveNote={onSaveNote} />
     case 'break':
       return <Break session={session} onNavigate={onNavigate} />
     default:
-      return <Setup session={session} onNavigate={onNavigate} />
+      return <Setup openPlan={openPlan} store={store} session={session} onNavigate={onNavigate} />
   }
 }

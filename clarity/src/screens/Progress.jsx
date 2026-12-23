@@ -2,10 +2,8 @@ function sameDay(a,b) {
   return a.toDateString() === b.toDateString()
 }
 
-// Progress only calculates from saved focus blocks. It stores nothing itself.
 export default function Progress({ rows }) {
   const today = new Date()
-  // One entry per day, from six days ago up to today.
   const days = Array.from({length:7}, (_,i)=>{
     const date = new Date(today)
     date.setDate(today.getDate() - 6 + i)
@@ -14,10 +12,8 @@ export default function Progress({ rows }) {
     return { date, count:blocks.length, finished:done.length,
       minutes:done.reduce((sum,row)=>sum+row.minutes,0) }
   })
-  // sum('minutes') adds that number up over all seven days.
   const sum = key => days.reduce((total,d)=>total+d[key],0)
-  const max = Math.max(...days.map(d=>d.minutes),1) // tallest bar; at least 1 to avoid 0 / 0
-  // Completion rate = completed blocks / all blocks that were started and ended
+  const max = Math.max(...days.map(d=>d.minutes),1)
   const rate = sum('count') ? Math.round(sum('finished') / sum('count') * 100) + '%' : '—'
   return <section className="page">
     <h1>Progress</h1>

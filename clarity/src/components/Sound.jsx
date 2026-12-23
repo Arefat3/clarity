@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 
-// One optional sound. Each mount owns its audio and closes it when the block ends.
 export default function Sound() {
   const audio = useRef(null)
   const [playing, setPlaying] = useState(false)
@@ -15,7 +14,6 @@ export default function Sound() {
     setError(false)
     try {
       if (!audio.current) {
-        // Web Audio is a chain: noise -> low-pass filter -> volume -> speakers
         const context = new AudioContext()
         const gain = context.createGain()
         audio.current = { context, gain }

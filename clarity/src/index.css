@@ -1,13 +1,11 @@
 @import "tailwindcss";
 
-/* Clarity's colours and fonts. Tailwind turns each one into classes,
-   e.g. --color-pine gives bg-pine, text-pine, border-pine. */
 @theme {
-  --color-canvas: #fcf1e0; /* warm ivory, matched to the lake artwork's sky */
-  --color-ink: #0d3020; /* pine ink: headings and text */
-  --color-pine: #12452b; /* primary button */
-  --color-pine-dark: #0b311e; /* primary button hover */
-  --color-sage: #d7ddb9; /* selected pill */
+  --color-canvas: #fcf1e0;
+  --color-ink: #0d3020;
+  --color-pine: #12452b;
+  --color-pine-dark: #0b311e;
+  --color-sage: #d7ddb9;
 
   --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -22,4 +20,24 @@
   button:disabled { @apply opacity-60; }
   button:enabled { cursor:pointer; }
   :focus-visible { outline:2px solid var(--color-pine); outline-offset:3px; }
+}
+
+.study-meter {
+  appearance: none;
+  height: 0.5rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1rem;
+  background: #e3e2ce;
+}
+.study-meter::-webkit-progress-bar { background: #e3e2ce; }
+.study-meter::-webkit-progress-value { background: var(--color-pine); border-radius: 1rem; }
+.study-meter::-moz-progress-bar { background: var(--color-pine); border-radius: 1rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lung {
+    transform-origin: 0 102px;
+    transform: scale(var(--width), var(--height));
+    transition: transform 250ms linear;
+  }
 }

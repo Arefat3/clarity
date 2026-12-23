@@ -1,47 +1,51 @@
 import { createClient } from '@supabase/supabase-js'
 
-// The only file that reads and writes saved data. There are two modes:
-//   cloud -> both settings exist in .env.local: use Supabase (Auth + Postgres)
-//   demo  -> no settings: use this browser's localStorage
-// The rest of the app calls load() and write() and works the same in both.
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const cloud = url && key ? createClient(url, key) : null
-// True when only one of the two settings was filled in (a setup mistake).
 export const partialConfig = Boolean(url) !== Boolean(key)
 const localKey = 'clarity-demo-v1'
-const tables = ['notes', 'focus_sessions']
+const tables = ['notes', 'focus_sessions', 'tasks']
 
 function readDemo() {
   const raw = localStorage.getItem(localKey)
   const data = raw ? JSON.parse(raw) : { notes: [], focus_sessions: [] }
+  if (data.tasks === undefined) data.tasks = []
   if (!tables.every(table => Array.isArray(data[table]))) throw Error('Unreadable data')
   return data
 }
 
-// Get all saved rows of one user, newest first.
 export async function load(owner) {
-  if (!cloud) return readDemo()
+  if (!cloud) {
+    const data = readDemo()
+    for (const item of data.tasks) {
+      item.finished = data.focus_sessions.filter(s => s.completed && s.task_id === item.id).length
+    }
+    return data
+  }
   const result = {}
   for (const table of tables) {
-    const order = table === 'notes' ? 'created_at' : 'ended_at'
-    const { data, error } = await cloud.from(table).select('*').eq('user_id', owner)
+    const order = table === 'focus_sessions' ? 'ended_at' : 'created_at'
+    const { data, error } = await cloud.from(table === 'tasks' ? 'study_plan' : table).select('*').eq('user_id', owner)
       .order(order, { ascending: false }).limit(500)
+    // Allow older projects to run before the tasks migration.
+    if (error && table === 'tasks') {
+      result.tasks = null
+      continue
+    }
     if (error) throw error
     result[table] = data
   }
   return result
 }
 
-// Save one change. action is 'insert', 'update' or 'delete'.
-// The same UUID travels with every retry, including when a response was lost.
 export async function write(owner, table, action, row) {
   if (!cloud) {
     const data = readDemo()
     const rows = data[table]
-    const index = rows.findIndex(item => item.id === row.id) // -1 means not found
+    const index = rows.findIndex(item => item.id === row.id)
     if (action === 'insert') {
-      if (index !== -1) return rows[index] // already saved by an earlier try
+      if (index !== -1) return rows[index]
       rows.unshift(row)
     } else if (action === 'delete') {
       if (index !== -1) rows.splice(index, 1)
@@ -53,8 +57,6 @@ export async function write(owner, table, action, row) {
     return row
   }
 
-  // Cloud mode. match() limits a query to one row of this user. The database
-  // policies in supabase/schema.sql check the owner again on their side.
   const ref = cloud.from(table)
   const match = query => query.eq('user_id', owner).eq('id', row.id)
   if (action === 'delete') {
@@ -64,13 +66,12 @@ export async function write(owner, table, action, row) {
   }
   const mutation = action === 'insert'
     ? ref.insert({ ...row, user_id: owner })
-    : match(ref.update({ body: row.body }))
+    : match(ref.update({ body: row.body, subject: row.subject }))
   const { data, error } = await mutation.select().single()
-  // 23505 = this ID already exists, so an earlier try did reach the database.
-  // Fetch that row instead of reporting an error or adding a duplicate.
+  // A lost response can make a retry hit the unique constraint.
   if (error?.code === '23505' && action === 'insert') {
     const existing = await match(cloud.from(table).select('*')).single()
-    if (!existing.error && (table !== 'notes' || existing.data.body === row.body)) return existing.data
+    if (!existing.error && (table === 'focus_sessions' || existing.data.body === row.body)) return existing.data
   }
   if (error) throw error
   return data

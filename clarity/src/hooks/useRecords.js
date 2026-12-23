@@ -1,21 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { load, write } from '../storage'
 
-// Everything the app has saved: notes and finished focus blocks.
-// Rule: write to storage first, then update the screen. A note only appears
-// in the list after storage confirmed it.
 export function useRecords(owner, session) {
-  const [records, setRecords] = useState(null) // null until loading is done
-  const [problem, setProblem] = useState('') // error message to show, if any
-  const [saving, setSaving] = useState(false) // true while a note is being saved
-  const [blockState, setBlockState] = useState('') // '', 'saving', 'saved' or 'failed'
-  const [reload, setReload] = useState(0) // adding 1 makes the effect below load again
-  // Refs remember a value without redrawing the screen.
-  const pending = useRef({}) // new notes that may need a retry with the same ID
-  const lastBlock = useRef(null) // the last block sent, so it is recorded only once
+  const [records, setRecords] = useState(null)
+  const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [block, setBlock] = useState(null)
+  const [reload, setReload] = useState(0)
+  const pending = useRef({})
+  const lastBlock = useRef(null)
 
-  // Load saved data when the workspace opens. "active" ignores an answer that
-  // arrives after the user has already left.
   useEffect(() => {
     let active = true
     setProblem('')
@@ -24,32 +18,32 @@ export function useRecords(owner, session) {
     return () => { active = false }
   }, [owner, reload])
 
-  // Repeat a confirmed change in the copy React shows on screen.
   function change(table, action, row) {
     setRecords(current => {
       const rows = current[table]
       const next = action === 'update' ? rows.map(item => item.id === row.id ? row : item)
         : rows.filter(item => item.id !== row.id)
       if (action === 'insert') next.unshift(row)
-      return { ...current, [table]: next }
+      const result = { ...current, [table]: next }
+      if (table === 'focus_sessions' && row.completed && row.task_id && !rows.some(s => s.id === row.id)) {
+        result.tasks = current.tasks?.map(item => item.id === row.task_id
+          ? { ...item, finished: item.finished + 1 } : item) ?? null
+      }
+      return result
     })
   }
 
-  // One function for all three note changes. Returns true if it was saved.
-  //   no original           -> insert a new note
-  //   original + text       -> update that note
-  //   original + null text  -> delete that note
-  async function saveNote(body, source, original) {
+  async function saveNote(body, source, original, subject = '') {
     if (saving) return false
     const action = !original ? 'insert' : body === null ? 'delete' : 'update'
     let row = original
     if (action === 'insert') {
-      // Same text as a failed try? Reuse that row and its ID.
+      // Reuse the ID if the original response was lost.
       const prior = pending.current[source]
-      row = prior?.body === body.trim() ? prior :
-        { id: crypto.randomUUID(), body: body.trim(), created_at: new Date().toISOString() }
+      row = prior?.body === body.trim() && (prior.subject || '') === subject ? prior :
+        { id: crypto.randomUUID(), body: body.trim(), ...(subject && { subject }), created_at: new Date().toISOString() }
       pending.current[source] = row
-    } else if (action === 'update') row = { ...original, body: body.trim() }
+    } else if (action === 'update') row = { ...original, body: body.trim(), ...(subject || original.subject ? { subject } : {}) }
     setSaving(true)
     setProblem('')
     try {
@@ -63,27 +57,53 @@ export function useRecords(owner, session) {
     } finally { setSaving(false) }
   }
 
+  async function saveTask(action, task) {
+    if (saving) return false
+    let row = task
+    if (action === 'insert') {
+      const prior = pending.current.task
+      row = prior && prior.body === task.body && prior.goal === task.goal && prior.subject === task.subject
+        ? prior : { ...task, id: crypto.randomUUID(), created_at: new Date().toISOString() }
+      pending.current.task = row
+    }
+    setSaving(true)
+    setProblem('')
+    try {
+      const saved = await write(owner, 'tasks', action, row)
+      change('tasks', action, { ...saved, finished: 0 })
+      if (action === 'insert') delete pending.current.task
+      return true
+    } catch {
+      setProblem('Task change unconfirmed. Check your connection and retry.')
+      return false
+    } finally { setSaving(false) }
+  }
+
   const saveBlock = useCallback(async row => {
-    setBlockState('saving')
+    setBlock({ id: row.id, status: 'saving' })
     try {
       const saved = await write(owner, 'focus_sessions', 'insert', row)
       change('focus_sessions', 'insert', saved)
-      setBlockState('saved')
-    } catch { setBlockState('failed') }
+      setBlock({ id: row.id, status: 'saved' })
+    } catch { setBlock({ id: row.id, status: 'failed' }) }
   }, [owner])
 
-  // Runs even if the student is looking at Notes when the clock expires.
-  const { view, blockId, task, minutes, focusedMs, completed, cycles, round } = session
+  const { view, blockId, taskId, task, minutes, focusedMs, completed, cycles, round } = session
   useEffect(() => {
     if (view !== 'complete' || lastBlock.current?.id === blockId) return
     lastBlock.current = {
-      id: blockId, task: task.trim(), minutes, completed,
+      id: blockId, ...(taskId && { task_id: taskId }), task: task.trim(), minutes, completed,
       seconds: Math.floor(focusedMs / 1000), cycle_round: cycles ? round : null,
       ended_at: new Date().toISOString()
     }
     saveBlock(lastBlock.current)
-  }, [view, blockId, task, minutes, focusedMs, completed, cycles, round, saveBlock])
+  }, [view, blockId, taskId, task, minutes, focusedMs, completed, cycles, round, saveBlock])
 
-  return { records, problem, saving, saveNote, blockState,
+  const currentState = block?.id === blockId ? block.status : ''
+  function skipRetry() {
+    if (currentState === 'failed') setBlock({ id: blockId, status: 'skipped' })
+  }
+
+  return { records, problem, saving, saveNote, saveTask, blockState: currentState, skipRetry,
     retry: () => saveBlock(lastBlock.current), reload: () => setReload(n => n + 1) }
 }
