@@ -44,7 +44,6 @@ function Workspace({ user }) {
       if (cloud) {
         const { error } = await cloud.auth.signOut({ scope: 'local' })
         if (error) throw error
-        clearStoredState()
       } else {
         clearDemo()
         localStorage.removeItem(goalKey)

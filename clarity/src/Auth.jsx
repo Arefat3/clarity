@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cloud, partialConfig } from './storage'
+import { clearStoredState } from './hooks/useStoredState.js'
 
 export default function Auth({ children }) {
   const [user, setUser] = useState(cloud ? undefined : { id: 'demo' })
@@ -10,8 +11,12 @@ export default function Auth({ children }) {
   useEffect(() => {
     if (!cloud) return
     const { data } = cloud.auth.onAuthStateChange((event, session) => {
+      // Clear drafts before the sign-in screen appears, even if the server request fails.
+      if (event === 'SIGNED_OUT') {
+        clearStoredState()
+        setMessage('')
+      }
       setUser(session?.user ?? null)
-      if (event === 'SIGNED_OUT') setMessage('')
     })
     return () => data.subscription.unsubscribe()
   }, [])

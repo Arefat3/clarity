@@ -16,13 +16,15 @@ try {
  let rejectBlock=false
  let loseResponse=true
  let fail=true
+ let releaseLogout
+ const logoutHeld=new Promise(resolve=>{releaseLogout=resolve})
  await p.route('https://example.supabase.co/**',async route=>{
    const req=route.request(),url=req.url(),method=req.method()
    const reply=(json,status=200)=>route.fulfill({json,status})
    if(method==='OPTIONS')return reply({})
    if(url.includes('/token'))return reply({user,expires_in:3600,token_type:'bearer',access_token:'mock',refresh_token:'test'})
    if(url.includes('/signup')){signups++;return reply(user)}
-   if(url.includes('/logout'))return reply({})
+   if(url.includes('/logout')){await logoutHeld;return reply({})}
    if(url.includes('/user'))return reply(user)
    if(url.includes('focus_sessions') && method==='POST'){
       if(rejectBlock)return reply({message:'storage unavailable'},400)
@@ -179,7 +181,9 @@ try {
  await p.locator('[name=email]').waitFor()
  assert.equal(notes.length,1)
  assert.equal(await p.locator('#note').count(),0)
+ // Drafts must be gone before the server answers the sign-out request.
  assert.deepEqual(await p.evaluate(()=>Object.keys(sessionStorage).filter(key=>key.startsWith('clarity-tab:'))),[])
+ releaseLogout()
  await p.locator('[name=email]').fill(user.email)
  await password.fill('test-value')
  await click('Sign in')
