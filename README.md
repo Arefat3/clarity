@@ -2,6 +2,8 @@
 
 A study workspace for students. Plan a task, start a timer, capture thoughts without interrupting the session and review your study history.
 
+**[Open the live app](https://clarity-d9tv.vercel.app)** · Sign in with a Clarity account, or run the demo locally without one.
+
 ## Run locally
 
 From the repository root, use Node.js 24 and npm.
@@ -51,6 +53,8 @@ npm run build
 The [checks](.github/workflows/checks.yml) include browser tests with simulated time, mocked sign-in and storage failures, and database tests using PGlite. They do not contact a live Supabase project. Follow the [two-account checks](clarity/README.md#enable-accounts-and-postgres) to validate hosted authentication and data separation.
 
 ## Deployment
+
+The live app runs on Vercel and redeploys when `main` changes. Accounts and saved records use Supabase.
 
 For a static host, use `clarity` as the project root, `npm ci && npm run build` as the build command and `dist` as the output directory. Serve at the site's root over HTTPS. Set the project URL and publishable key in the host's build settings for cloud mode, then rebuild. Configure the deployed sign-in redirect in Supabase. Keep passwords, secret keys and local environment files out of Git.
 
