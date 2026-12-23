@@ -6,6 +6,7 @@ export default function Auth({ children }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [join, setJoin] = useState(false)
+  const [visible, setVisible] = useState(false)
   useEffect(() => {
     if (!cloud) return
     const { data } = cloud.auth.onAuthStateChange((event, session) => {
@@ -18,6 +19,10 @@ export default function Auth({ children }) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const credentials = { email: fields.get('email').trim(), password: fields.get('password') }
+    if (join && credentials.password !== fields.get('confirmation')) {
+      setMessage('Passwords do not match.')
+      return
+    }
     setBusy(true)
     setMessage('')
     try {
@@ -39,9 +44,14 @@ export default function Auth({ children }) {
     <form onSubmit={submit} className="my-8 grid gap-4">
       <h2 className="text-xl">{join ? 'Create your study space' : 'Sign in to your study space'}</h2>
       <label>Email<input name="email" className="field" autoComplete="email" type="email" required /></label>
-      <label>Password<input name="password" className="field" type="password" autoComplete={join?'new-password':'current-password'} minLength={6} required /></label>
+      <label>Password<input name="password" className="field" type={visible ? 'text' : 'password'} autoComplete={join?'new-password':'current-password'} minLength={6} required /></label>
+      {join && <label>Confirm password<input name="confirmation" className="field" type={visible ? 'text' : 'password'} autoComplete="new-password" minLength={6} required /></label>}
+      <label className="flex min-h-11 w-fit items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-pine" checked={visible} onChange={event => setVisible(event.target.checked)} />
+        {join ? 'Show passwords' : 'Show password'}
+      </label>
       <button className="solid" disabled={busy}>{busy ? 'Please wait…' : join ? 'Create account' : 'Sign in'}</button>
-      <button type="button" className="link" disabled={busy} onClick={()=>{setJoin(!join);setMessage('')}}>{join ? 'Back to sign in' : 'Create an account'}</button>
+      <button type="button" className="link" disabled={busy} onClick={()=>{setJoin(!join);setVisible(false);setMessage('')}}>{join ? 'Back to sign in' : 'Create an account'}</button>
       <p role="status">{message}</p>
     </form>
   </main>

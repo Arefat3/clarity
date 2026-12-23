@@ -10,6 +10,7 @@ try {
  const notes=[]
  const sessions=[]
  const tasks=[]
+ let signups=0
  let rejectBlock=false
  let loseResponse=true
  let fail=true
@@ -18,6 +19,7 @@ try {
    const reply=(json,status=200)=>route.fulfill({json,status})
    if(method==='OPTIONS')return reply({})
    if(url.includes('/token'))return reply({user,expires_in:3600,token_type:'bearer',access_token:'mock',refresh_token:'test'})
+   if(url.includes('/signup')){signups++;return reply(user)}
    if(url.includes('/logout'))return reply({})
    if(url.includes('/user'))return reply(user)
    if(url.includes('focus_sessions') && method==='POST'){
@@ -52,6 +54,27 @@ try {
  })
  await p.goto('http://127.0.0.1:4183')
  const click=name=>p.getByRole('button',{name,exact:true}).first().click()
+ const password=p.locator('[name=password]'),confirmation=p.locator('[name=confirmation]')
+ assert.equal(await confirmation.count(),0)
+ await click('Create an account')
+ await p.locator('[name=email]').fill(user.email)
+ await password.fill('test-value')
+ await confirmation.fill('test-typo')
+ await p.getByLabel('Show passwords').check()
+ for(const input of [password,confirmation])assert.equal(await input.getAttribute('type'),'text')
+ await click('Create account')
+ await p.getByText('Passwords do not match.').waitFor()
+ assert.equal(signups,0)
+ await confirmation.fill('test-value')
+ await click('Create account')
+ await p.getByText('Check your inbox',{exact:false}).waitFor()
+ assert.equal(signups,1)
+ await p.setViewportSize({width:320,height:700})
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await p.setViewportSize({width:1280,height:720})
+ await click('Back to sign in')
+ assert.equal(await confirmation.count(),0)
+ assert.equal(await password.getAttribute('type'),'password')
  await p.locator('[name=email]').fill(user.email)
  await p.locator('[name=password]').fill('test-value')
  await click('Sign in')
@@ -107,6 +130,10 @@ try {
  await p.locator('[name=email]').waitFor()
  assert.equal(notes.length,1)
  assert.equal(await p.locator('#note').count(),0)
+ await p.locator('[name=email]').fill(user.email)
+ await password.fill('test-value')
+ await click('Sign in')
+ await p.getByText('What will you focus on?').waitFor()
  assert.deepEqual(errors,[])
  console.log('PASS: mocked Supabase login, save error, retry, lost response, outage recovery, reload and logout')
 }finally{await browser.close()}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useFocusMode } from './hooks/useFocusMode.js'
 import Header from './components/Header.jsx'
 import Focus from './screens/Focus.jsx'
@@ -12,6 +12,8 @@ import { useFocusSession } from './hooks/useFocusSession.js'
 import { useRecords } from './hooks/useRecords.js'
 import lake from './assets/clarity-lake.jpg'
 
+const screenKey = 'clarity-screen'
+
 export default function App() {
   return <div className="relative isolate flex min-h-svh flex-col overflow-x-clip bg-canvas font-sans text-ink">
     <img src={lake} alt="" className="pointer-events-none absolute bottom-0 -z-10 h-[max(62.5vw,28rem)] w-full object-cover object-bottom" />
@@ -20,7 +22,7 @@ export default function App() {
 }
 
 function Workspace({ user }) {
-  const [screen, setScreen] = useState('focus')
+  const [screen, setScreen] = useState(() => sessionStorage.getItem(screenKey) || 'focus')
   const [draft, setDraft] = useState({ text: '', id: null })
   const [planner, setPlanner] = useState(false)
   const [planDraft, setPlanDraft] = useState({ body: '', subject: '', goal: '5' })
@@ -30,6 +32,8 @@ function Workspace({ user }) {
   const selected = store.records?.tasks?.find(item => item.id === session.taskId)
   const pending = store.saving || store.blockState === 'saving'
 
+  useEffect(() => sessionStorage.setItem(screenKey, screen), [screen])
+
   async function leave() {
     if (!confirm(cloud ? 'Sign out? Unsaved drafts and the current timer will be lost.' :
       'Delete all local demo tasks, notes, drafts and history and reset the timer?')) return
@@ -37,8 +41,10 @@ function Workspace({ user }) {
       if (cloud) {
         const { error } = await cloud.auth.signOut({ scope: 'local' })
         if (error) throw error
+        sessionStorage.removeItem(screenKey)
       } else {
         clearDemo()
+        sessionStorage.removeItem(screenKey)
         location.reload()
       }
     } catch { alert('Could not complete that action. Try again.') }

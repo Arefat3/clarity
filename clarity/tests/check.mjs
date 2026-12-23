@@ -147,7 +147,6 @@ try {
   await see('4 of 5 blocks completed')
   assert.deepEqual(await page.locator('dd').allTextContents(), ['100','100','80%'])
   await page.reload()
-  await nav('Progress')
   await see('4 of 5 blocks completed')
   assert.equal(await page.locator('main ul li').count(),5)
   await nav('Focus')
